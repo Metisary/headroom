@@ -23,6 +23,7 @@ public enum ProviderSignInCopy {
         case .grok: "Grok Build CLI"
         case .cursor: "Cursor Agent CLI"
         case .copilot: "GitHub Copilot CLI"
+        case .muse: "Muse Code"
         default: "\(providerID.displayName) CLI"
         }
     }
@@ -269,6 +270,13 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
     /// The usage answer no longer matches the contract; only a Headroom update fixes it.
     case antigravityFormatChanged
     case antigravityTransientCapture
+    case museCLIMissing
+    /// The installed `muse` is older than the version whose JSON usage reply was observed, so
+    /// Headroom never runs its usage read.
+    case museUpdateRequired
+    /// `muse usage` printed its fixed "not logged in" line instead of answering.
+    case museSignedOut
+    case museTransientCapture
 
     // W2A: these render in the popover's 295pt recovery line and again, wrapping freely
     // since S2B, in a ≈197pt account state row. The `\u{00A0}` runs glue tails that would otherwise
@@ -340,6 +348,10 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
         case .antigravitySignedOut: ProviderSignInCopy.status(for: .antigravity)
         case .antigravityFormatChanged: "Headroom can’t read Antigravity usage after an agy change"
         case .antigravityTransientCapture: Self.retrying("Couldn’t read Antigravity usage")
+        case .museCLIMissing: ProviderSignInCopy.cliMissing(for: .muse)
+        case .museUpdateRequired: "Muse usage needs Muse\u{00A0}Code\u{00A0}1.4.28 or newer"
+        case .museSignedOut: ProviderSignInCopy.status(for: .muse)
+        case .museTransientCapture: Self.retrying("Couldn’t read Muse usage")
         }
     }
 
@@ -411,6 +423,10 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
         case .antigravitySignedOut: ProviderSignInCopy.shortStatus(for: .antigravity)
         case .antigravityFormatChanged: "Can’t read Antigravity"
         case .antigravityTransientCapture: "Couldn’t read Antigravity"
+        case .museCLIMissing: ProviderSignInCopy.cliMissingShort(for: .muse)
+        case .museUpdateRequired: "Needs Muse Code 1.4.28"
+        case .museSignedOut: ProviderSignInCopy.shortStatus(for: .muse)
+        case .museTransientCapture: "Couldn’t read Muse"
         // CA-P5: no default. Every outcome now has a one-line form, so a new outcome has to
         // choose one (and `RecoveryRowBudgetTests` measures it).
         }
@@ -422,7 +438,7 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
              .grokCredentialIO, .grokTransientCapture, .cursorUnknownUI,
              .cursorTransientCapture, .copilotLogsUnreadable,
              .opencodeFormatChanged, .opencodeTransientCapture,
-             .antigravityFormatChanged, .antigravityTransientCapture:
+             .antigravityFormatChanged, .antigravityTransientCapture, .museTransientCapture:
             false
         default:
             true
@@ -435,7 +451,7 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
         switch self {
         // KTD12 (OpenCode plan): an API-key connection has never signed in to the Console.
         case .claudeLoginRequired, .codexAuthAbsent, .grokAuthAbsent, .cursorAuthAbsent, .copilotSignedOut,
-             .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut:
+             .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut, .museSignedOut:
             true
         default:
             false
@@ -603,6 +619,18 @@ public enum ProviderSetupOutcome: Sendable, Equatable, Hashable {
                   automaticPolicy: .boundedChecksAfterHandoff)
         case .antigravityTransientCapture:
             .init(status: message, primaryLabel: "Check Now", primaryAction: .checkNow)
+        case .museCLIMissing:
+            .init(status: message, primaryLabel: "Install Muse Code", primaryAction: .installMuseCLI,
+                  secondaryLabel: "Check Now", secondaryAction: .checkNow)
+        case .museUpdateRequired:
+            .init(status: message, primaryLabel: "Update Muse Code", primaryAction: .installMuseCLI,
+                  secondaryLabel: "Check Now", secondaryAction: .checkNow)
+        case .museSignedOut:
+            .init(status: message, primaryLabel: ProviderSignInCopy.button, primaryAction: .connectMuse,
+                  secondaryLabel: "Check Now", secondaryAction: .checkNow,
+                  automaticPolicy: .boundedChecksAfterHandoff)
+        case .museTransientCapture:
+            .init(status: message, primaryLabel: "Check Now", primaryAction: .checkNow)
         }
     }
 }
@@ -633,6 +661,10 @@ public enum SetupRecoveryAction: Sendable, Equatable, Hashable {
     case installAntigravityCLI
     /// Runs the CLI's own interactive Google sign-in in Terminal.
     case connectAntigravity
+    /// Install and update both open Muse Code's own docs page.
+    case installMuseCLI
+    /// Runs `muse login` in Terminal.
+    case connectMuse
     /// Opens the same pre-filled feedback email as Settings › About › Send Feedback
     /// (KTD21), so Headroom still sends nothing itself.
     case contactSupport
@@ -713,9 +745,10 @@ public struct ProviderRecoveryPresentation: Sendable, Equatable {
         switch primaryAction {
         // CA-P5: Antigravity's install and update share one action (both open the CLI's
         // page), so the update row keeps its own verb.
-        case .installAntigravityCLI where primaryLabel.hasPrefix("Update"): "Update"
+        case .installAntigravityCLI where primaryLabel.hasPrefix("Update"),
+             .installMuseCLI where primaryLabel.hasPrefix("Update"): "Update"
         case .installClaudeCLI, .installCodexCLI, .installGrokCLI, .installCursorAgent,
-             .installCopilotCLI, .installOpenCodeCLI, .installAntigravityCLI:
+             .installCopilotCLI, .installOpenCodeCLI, .installAntigravityCLI, .installMuseCLI:
             "Install"
         // CA-P5: the act the Terminal launch is for; "Approve Headroom’s folder · Open
         // Terminal" wrapped, and the row's Terminal glyph already says where it opens.
@@ -786,6 +819,7 @@ extension SetupRecoveryAction {
         case .installCopilotCLI: .copilot
         case .installOpenCodeCLI: .opencode
         case .installAntigravityCLI: .antigravity
+        case .installMuseCLI: .muse
         default: nil
         }
     }

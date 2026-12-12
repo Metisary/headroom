@@ -1,0 +1,9 @@
+{
+  "client": "Muse Code 1.4.28 (1.4.28-R10562.1)",
+  "fixtures": [
+    { "name": "usage-no-usage", "source": "live", "capturedAt": "2026-12-12", "note": "signed in; also returned while the subscription was exhausted" },
+    { "name": "usage-signed-out", "source": "live", "capturedAt": "2026-12-12", "note": "empty XDG_CONFIG_HOME, no TTY, MUSE_LOGIN=0; stdout empty" },
+    { "name": "version-live", "source": "live", "capturedAt": "2026-12-12" },
+    { "name": "usage-populated-synthetic", "source": "synthetic", "note": "built from the CLI's exported SubscriptionUsage wire schema; not yet seen live. observedAtMs is 2026-12-14 00:00 UTC; the session resets five hours later and the week on 2026-12-20 00:00 UTC" }
+  ]
+}

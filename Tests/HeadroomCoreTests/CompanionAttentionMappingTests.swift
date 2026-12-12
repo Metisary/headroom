@@ -58,11 +58,15 @@ struct CompanionAttentionMappingTests {
         (.antigravitySignedOut, .signInRequired),
         (.antigravityFormatChanged, .retrying),
         (.antigravityTransientCapture, .retrying),
+        (.museCLIMissing, .cliMissing),
+        (.museUpdateRequired, .cliUpdateRequired),
+        (.museSignedOut, .signInRequired),
+        (.museTransientCapture, .retrying),
     ]
 
     @Test func everyProviderSetupOutcomeMapsToItsReviewedAttention() {
-        #expect(Self.outcomes.count == 47)
-        #expect(Set(Self.outcomes.map(\.0)).count == 47)
+        #expect(Self.outcomes.count == 51)
+        #expect(Set(Self.outcomes.map(\.0)).count == 51)
         for (outcome, expected) in Self.outcomes {
             #expect(CompanionAttentionMapping.attention(for: outcome) == expected, "\(outcome)")
             #expect(CompanionAttentionMapping.attention(for: .providerSetup(outcome)) == expected)

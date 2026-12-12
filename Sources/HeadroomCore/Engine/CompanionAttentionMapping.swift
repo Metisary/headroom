@@ -28,15 +28,15 @@ public enum CompanionAttentionMapping {
     public static func attention(for outcome: ProviderSetupOutcome) -> CompanionAttention {
         switch outcome {
         case .claudeCLIMissing, .codexCLIMissing, .grokCLIMissing, .cursorCLIMissing, .copilotCLIMissing,
-            .opencodeCLIMissing, .antigravityCLIMissing:
+            .opencodeCLIMissing, .antigravityCLIMissing, .museCLIMissing:
             .cliMissing
         // KTD21: an API-key connection is fixed by signing in, like a signed-out account.
         case .claudeLoginRequired, .codexAuthAbsent, .grokAuthAbsent, .cursorAuthAbsent, .copilotSignedOut,
-            .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut:
+            .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut, .museSignedOut:
             .signInRequired
         // A paused client also needs a different CLI before Headroom reads it again.
         case .opencodeUpdateRequired, .antigravityUpdateRequired, .antigravityAddAccountUpdateRequired,
-            .antigravityUnsupportedClient:
+            .antigravityUnsupportedClient, .museUpdateRequired:
             .cliUpdateRequired
         case .claudeTrustRequired, .cursorTrustRequired:
             .workspaceApproval
@@ -48,7 +48,7 @@ public enum CompanionAttentionMapping {
         case .claudeTransientCapture, .codexCredentialIO, .codexSessionUnverified, .grokCredentialIO,
             .grokTransientCapture, .cursorTransientCapture, .copilotLogsUnreadable,
             .opencodeTransientCapture, .opencodeFormatChanged, .antigravityTransientCapture,
-            .antigravityFormatChanged:
+            .antigravityFormatChanged, .museTransientCapture:
             .retrying
         case .codexPermissionDenied, .grokPermissionDenied:
             .allowSignInFile

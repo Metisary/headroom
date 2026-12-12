@@ -85,6 +85,10 @@ import Testing
             (.antigravitySignedOut, .connectAntigravity, .checkNow, .boundedChecksAfterHandoff),
             (.antigravityFormatChanged, .contactSupport, .checkNow, .none),
             (.antigravityTransientCapture, .checkNow, nil, .none),
+            (.museCLIMissing, .installMuseCLI, .checkNow, .none),
+            (.museUpdateRequired, .installMuseCLI, .checkNow, .none),
+            (.museSignedOut, .connectMuse, .checkNow, .boundedChecksAfterHandoff),
+            (.museTransientCapture, .checkNow, nil, .none),
         ]
         #expect(Set(expectations.map(\.0)) == Set(allSetupOutcomes))
 
@@ -633,6 +637,10 @@ import Testing
                         .antigravityTransientCapture] {
             #expect(!outcome.isNeverSignedIn, "\(outcome)")
         }
+        #expect(ProviderSetupOutcome.museSignedOut.isNeverSignedIn)
+        for outcome in [ProviderSetupOutcome.museCLIMissing, .museUpdateRequired, .museTransientCapture] {
+            #expect(!outcome.isNeverSignedIn, "\(outcome)")
+        }
         #expect(!ProviderSetupOutcome.claudeCLIMissing.isNeverSignedIn)
         #expect(!ProviderSetupOutcome.codexRejectedAuth.isNeverSignedIn)
     }
@@ -722,7 +730,7 @@ import Testing
                         .codexMalformedAuth, .codexUnsafePermissions, .grokMalformedAuth, .grokUnsafePermissions,
                         .cursorMCPApprovalRequired, .claudeTrustRequired, .cursorTrustRequired,
                         .claudeStartupQuestion, .codexCallbackIncomplete, .opencodeConsoleSignInRequired,
-                        .antigravitySignedOut] {
+                        .antigravitySignedOut, .museSignedOut] {
             #expect(!outcome.recoveryPresentation.appendsShortAction, "\(outcome)")
         }
         #expect(ProviderSetupOutcome.claudeTrustRequired.recoveryPresentation.shortStatus == "Approve Headroom’s folder")
@@ -740,7 +748,7 @@ import Testing
             (.claudeCLIMissing, "Claude Code not found"), (.codexCLIMissing, "Codex CLI not found"),
             (.grokCLIMissing, "Grok Build CLI not found"), (.cursorCLIMissing, "Cursor Agent CLI not found"),
             (.copilotCLIMissing, "GitHub Copilot CLI not found"), (.opencodeCLIMissing, "OpenCode CLI not found"),
-            (.antigravityCLIMissing, "Antigravity CLI not found"),
+            (.antigravityCLIMissing, "Antigravity CLI not found"), (.museCLIMissing, "Muse Code not found"),
         ]
         for (outcome, short) in missing {
             #expect(outcome.recoveryPresentation.shortStatus == short, "\(outcome)")
@@ -750,7 +758,7 @@ import Testing
             (.claudeTransientCapture, "Couldn’t read Claude"), (.grokTransientCapture, "Couldn’t read Grok"),
             (.cursorTransientCapture, "Couldn’t read Cursor"), (.copilotLogsUnreadable, "Couldn’t read Copilot logs"),
             (.opencodeTransientCapture, "Couldn’t read OpenCode"), (.codexSessionUnverified, "Couldn’t verify Codex"),
-            (.antigravityTransientCapture, "Couldn’t read Antigravity"),
+            (.antigravityTransientCapture, "Couldn’t read Antigravity"), (.museTransientCapture, "Couldn’t read Muse"),
         ]
         for (outcome, short) in transient {
             #expect(outcome.recoveryPresentation.shortStatus == short, "\(outcome)")
@@ -914,4 +922,5 @@ private let allSetupOutcomes: [ProviderSetupOutcome] = [
     .opencodeSignInExpired, .opencodeFormatChanged, .opencodeTransientCapture,
     .antigravityCLIMissing, .antigravityUpdateRequired, .antigravityAddAccountUpdateRequired,
     .antigravityUnsupportedClient, .antigravitySignedOut, .antigravityFormatChanged, .antigravityTransientCapture,
+    .museCLIMissing, .museUpdateRequired, .museSignedOut, .museTransientCapture,
 ]

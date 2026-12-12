@@ -567,7 +567,7 @@ enum SetupSessions {
             .documentation(URL(string: "https://code.claude.com/docs/en/installation")!)
         case .openClaudeSetup, .connectCodex, .reconnectCodex, .resolveCodexStorage,
              .connectGrok, .reconnectGrok, .connectCursor, .connectCopilot, .connectOpenCode,
-             .connectAntigravity:
+             .connectAntigravity, .connectMuse:
             .setup(.standard)
         case .installCodexCLI:
             .documentation(URL(string: "https://developers.openai.com/codex/cli/")!)
@@ -587,6 +587,8 @@ enum SetupSessions {
             .documentation(URL(string: "https://opencode.ai/go")!)
         case .installAntigravityCLI:
             .documentation(AntigravityCLI.installationURL)
+        case .installMuseCLI:
+            .documentation(MuseCLI.installationURL)
         case .contactSupport:
             .feedbackEmail
         // A startup question is answered in the same interactive launch an approval uses;
