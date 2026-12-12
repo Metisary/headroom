@@ -35,7 +35,7 @@ struct MiniPillTests {
     }
 
     @Test func allRowCountsFitAndKeepTheirInputOrder() {
-        for count in 1...7 {
+        for count in 1...8 {
             let layout = HalftonePillRow.Layout(count: count)
             #expect(layout.origins.count == count)
             #expect(layout.origins == layout.origins.sorted())
@@ -88,11 +88,10 @@ struct MiniPillTests {
         #expect(abs(layout.origins.last! + layout.pillWidth - 44) < 0.0001)
     }
 
-    /// Seven providers can be selected: seven 5pt pills with 1.5pt gaps fill the same 44pt
-    /// slot, so the Refresh button keeps its size; an eighth is never drawn.
+    /// Seven 5pt pills with 1.5pt gaps fill the same 44pt slot, so the Refresh button keeps
+    /// its size.
     @Test func sevenPillsAreFivePointsWideInsideTheSameSlot() {
         let layout = HalftonePillRow.Layout(count: 7)
-        #expect(HalftonePillRow.Layout.maximumCount == 7)
         #expect(layout.width == 44)
         #expect(layout.pillWidth == 5)
         #expect(abs(layout.gap - 1.5) < 0.0001)
@@ -103,7 +102,24 @@ struct MiniPillTests {
         }
         #expect(layout.origins.first! >= 0)
         #expect(abs(layout.origins.last! + layout.pillWidth - 44) < 0.0001)
-        #expect(HalftonePillRow.Layout(count: 8).origins.count == 7)
+    }
+
+    /// Muse plan step 5: eight providers can be selected: eight 4.5pt pills with 8/7pt gaps
+    /// fill the same 44pt slot, so the Refresh button keeps its size; a ninth is never drawn.
+    @Test func eightPillsAreFourAndAHalfPointsWideInsideTheSameSlot() {
+        let layout = HalftonePillRow.Layout(count: 8)
+        #expect(HalftonePillRow.Layout.maximumCount == 8)
+        #expect(layout.width == 44)
+        #expect(layout.pillWidth == 4.5)
+        #expect(abs(layout.gap - 8.0 / 7.0) < 0.0001)
+        #expect(layout.columns == 3)
+        #expect(layout.origins.count == 8)
+        for (index, origin) in layout.origins.enumerated() {
+            #expect(abs(origin - Double(index) * (4.5 + 8.0 / 7.0)) < 0.0001)
+        }
+        #expect(layout.origins.first! >= 0)
+        #expect(abs(layout.origins.last! + layout.pillWidth - 44) < 0.0001)
+        #expect(HalftonePillRow.Layout(count: 9).origins.count == 8)
     }
 
     @Test nonisolated func timelinePausesWhenStillPinnedOrAfterItsTail() {

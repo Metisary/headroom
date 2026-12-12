@@ -229,6 +229,44 @@ struct Build33DecoderGoldenTests {
         #expect(row.windows.last?.resetSchedule == .unresolved(.absent))
     }
 
+    /// Build 33 knows no Muse either. Its export beside Claude decodes in the frozen reader as
+    /// an unknown provider ID: the session and weekly rows with their numbers, and a "no usage
+    /// reported" reading as two rows with no number.
+    @Test func museInTheV3KeyDecodesInTheFrozenReaderAsAnUnknownProvider() throws {
+        let claude = UsageSnapshot(
+            providerID: .claude,
+            windows: [UsageWindow(kind: .fiveHour, utilization: 40, resetsAt: Self.t0.addingTimeInterval(3_600))],
+            planLabel: "Max", capturedAt: Self.t0, freshness: .live)
+        let muse = UsageSnapshot(
+            providerID: .muse,
+            windows: [
+                UsageWindow(kind: .fiveHour, utilization: 42, resetsAt: Self.t0.addingTimeInterval(3 * 3_600)),
+                UsageWindow(kind: .weekly, utilization: 61, resetsAt: Self.t0.addingTimeInterval(3 * 86_400)),
+            ],
+            planLabel: nil, capturedAt: Self.t0, freshness: .live)
+        for (snapshot, remaining) in [(muse, [Double?](arrayLiteral: 58, 39)),
+                                      (MuseProvider.noReading(at: Self.t0), [nil, nil])] {
+            let projected = WidgetSnapshotProjector.project(
+                snapshots: [.claude: claude, .muse: snapshot], providerOrder: [.claude, .muse],
+                displayNames: [:], renewalDate: { _ in nil }, widgetsEnabled: true, generatedAt: Self.t0,
+                context: .phoneSync(attention: [:]))
+            let bytes = try SyncedWidgetSnapshotCodec.encode(
+                SyncedWidgetSnapshotEnvelope(
+                    publishedAt: Self.t0, sourceID: "Mac", sourcePlatform: .macOS, snapshot: projected,
+                    companionSourceID: Self.macID, companionGeneration: 12))
+            let frozen = try #require(Build33Codec.decode(bytes).envelope)
+            #expect(frozen.snapshot.providers.map(\.id) == ["claude", "muse"])
+            let row = try #require(frozen.snapshot.providers.last)
+            #expect(row.displayName == "Muse")
+            #expect(row.planLabel == nil)
+            #expect(row.windows.map(\.kind) == [.fiveHour, .weekly])
+            #expect(row.windows.map { window -> Double? in
+                if case .unavailable = window.freshness { return nil }
+                return window.percentRemaining
+            } == remaining)
+        }
+    }
+
     private func encodedV3(
         snapshots: [ProviderID: UsageSnapshot], order: [ProviderID],
         spend: [ProviderID: APISpendSnapshot] = [:]

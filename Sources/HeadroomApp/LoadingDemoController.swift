@@ -105,7 +105,7 @@ private struct LoadingDemoUsageProvider: UsageProvider {
     var displayName: String { id.displayName }
     var pollingLane: ProviderPollingLane { id == .codex ? .concurrent : .serial("demo-\(id.raw)") }
     var accountCapacity: Int {
-        id == .cursor || id == .copilot ? 1 : AccountRegistry.testedEnvelope
+        id == .cursor || id == .copilot || id == .muse ? 1 : AccountRegistry.testedEnvelope
     }
     let sources: LoadingDemoSources
     let clock: LoadingDemoClock

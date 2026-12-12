@@ -15,7 +15,9 @@ struct LockScreenWidgetChoicesTests {
     @Test func choicesRoundTripWithStableIdentifiers() {
         #expect(LockScreenWidgetFamily.allCases == [.circle, .rectangle, .inline])
         // Stored with placed widgets: append only, never reorder or rename.
-        #expect(LockScreenProviderChoice.allCases.map(\.rawValue) == ["automatic", "claude", "codex", "grok", "cursor", "copilot", "opencode", "antigravity"])
+        #expect(LockScreenProviderChoice.allCases.map(\.rawValue) == ["automatic", "claude", "codex", "grok", "cursor", "copilot", "opencode", "antigravity", "muse"])
+        #expect(LockScreenProviderChoice(storedValue: "muse") == .muse)
+        #expect(LockScreenProviderChoice.muse.providerID == .muse)
         #expect(LockScreenProviderChoice(storedValue: "antigravity") == .antigravity)
         #expect(LockScreenProviderChoice.antigravity.providerID == .antigravity)
         #expect(LockScreenProviderChoice(storedValue: "opencode") == .opencode)

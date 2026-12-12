@@ -306,6 +306,7 @@ public enum CompanionDemoData {
             state.providers.append(try payload("antigravity", g, main: antigravityAccount(clock)))
             state.providers.append(try payload("copilot", g, main: copilotAccount(clock)))
             state.providers.append(try payload("opencode", g, main: opencodeAccount(clock)))
+            state.providers.append(try payload("muse", g, main: museAccount(clock)))
             return state
         case .bankedResets:
             return MacState(providers: [
@@ -625,6 +626,16 @@ public enum CompanionDemoData {
                 window(.weekly, utilization: 47, resetIn: 3 * day + 6 * hour + 30 * minute, clock),
                 window(.billingPeriod, name: "Monthly", period: 30 * day, utilization: 71,
                        resetIn: 19 * day + 30 * minute, clock),
+            ])
+    }
+
+    /// `DemoFixture.museSnapshot`: the 5-hour session and the weekly window, no plan name.
+    static func museAccount(_ clock: DemoClock) throws -> CompanionAccountSummary {
+        try CompanionAccountSummary(
+            id: "primary", title: "Muse", capturedAt: clock.captured,
+            windows: [
+                window(.fiveHour, utilization: 42, resetIn: 2 * hour + 40 * minute, clock),
+                window(.weekly, utilization: 61, resetIn: 3 * day + 5 * hour, clock),
             ])
     }
 

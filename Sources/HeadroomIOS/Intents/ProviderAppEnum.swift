@@ -12,6 +12,7 @@ enum UsageProviderOption: String, AppEnum {
     case copilot
     case opencode
     case antigravity
+    case muse
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Provider"
     static let caseDisplayRepresentations: [UsageProviderOption: DisplayRepresentation] = [
@@ -22,6 +23,7 @@ enum UsageProviderOption: String, AppEnum {
         .copilot: DisplayRepresentation(title: "Copilot", synonyms: ["GitHub Copilot"]),
         .opencode: DisplayRepresentation(title: "OpenCode", synonyms: ["OpenCode Go", "Open Code"]),
         .antigravity: DisplayRepresentation(title: "Antigravity", synonyms: ["Google Antigravity", "Anti Gravity"]),
+        .muse: DisplayRepresentation(title: "Muse", synonyms: ["Muse Code", "Meta Muse"]),
     ]
 
     var providerID: ProviderID {
@@ -33,6 +35,7 @@ enum UsageProviderOption: String, AppEnum {
         case .copilot: .copilot
         case .opencode: .opencode
         case .antigravity: .antigravity
+        case .muse: .muse
         }
     }
 }

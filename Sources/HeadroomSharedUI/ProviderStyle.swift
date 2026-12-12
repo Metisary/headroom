@@ -33,6 +33,7 @@ public enum ProviderStyle {
         case .copilot: return Color(HeadroomBrandColorValues.copilot)
         case .opencode: return Color(HeadroomBrandColorValues.opencode)
         case .antigravity: return Color(HeadroomBrandColorValues.antigravity)
+        case .muse: return Color(HeadroomBrandColorValues.muse)
         default: return .secondary
         }
     }
@@ -300,6 +301,7 @@ public enum ProviderStyle {
         case .copilot: return "person.2"
         case .opencode: return "rectangle.portrait"
         case .antigravity: return "chevron.up"
+        case .muse: return "infinity"
         default: return "circle.dashed"
         }
     }

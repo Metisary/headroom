@@ -769,11 +769,11 @@ struct CompanionPublisherTests {
     }
 
     /// The multi-20 envelope at a 2-minute interval, for 30 simulated minutes. Claude, Codex,
-    /// Grok and OpenCode carry 20 accounts each, Cursor, Copilot and Antigravity one: 83
-    /// accounts, so a merge lands about every 1.5 seconds. Seven provider keys, the manifest
-    /// and v3 make nine in one flush, so a single minute can hold one nine-key flush; the
+    /// Grok and OpenCode carry 20 accounts each, Cursor, Copilot, Antigravity and Muse one: 84
+    /// accounts, so a merge lands about every 1.4 seconds. Eight provider keys, the manifest
+    /// and v3 make ten in one flush, so a single minute can hold one ten-key flush; the
     /// average stays at 6.5 or under.
-    @Test func sevenProvidersAtMultiTwentyAndATwoMinuteIntervalStayAtOrUnderSixAndAHalfWritesPerMinute() async throws {
+    @Test func eightProvidersAtMultiTwentyAndATwoMinuteIntervalStayAtOrUnderSixAndAHalfWritesPerMinute() async throws {
         let h = Harness()
         await h.bindHeartbeat()
         var captured: [String: [Int64]] = [:]
@@ -803,16 +803,17 @@ struct CompanionPublisherTests {
             providers.insert(Self.provider("cursor", main: Self.account(captured: t)), at: 3)
             providers.insert(Self.provider("copilot", main: Self.account(captured: t)), at: 4)
             providers.append(Self.provider("antigravity", main: Self.account(captured: t)))
+            providers.append(Self.provider("muse", main: Self.account(captured: t)))
             return Self.capture(at: t, providers: providers)
         }
         await h.submit(state(at: 0))
         h.store.clearLog()
         // One key per provider, plus the manifest and v3.
         let providerCount = state(at: 0).providers.count
-        #expect(providerCount == 7)
+        #expect(providerCount == 8)
         let flushBound = providerCount + 2
 
-        let cycle = ids.count * 20 + 3
+        let cycle = ids.count * 20 + 4
         var setsPerMinute: [Int] = []
         var lastCount = 0
         var flushSizes: [Int] = []
@@ -856,7 +857,8 @@ struct CompanionPublisherTests {
         // each 2-minute pass, so its key is rewritten about every other flush.
         #expect((perKey[CompanionSyncKeys.provider("opencode")!] ?? 0) >= 14)
         #expect((perKey[CompanionSyncKeys.provider("antigravity")!] ?? 0) > 0)
-        #expect(flushBound == 9)
+        #expect((perKey[CompanionSyncKeys.provider("muse")!] ?? 0) > 0)
+        #expect(flushBound == 10)
         #expect(flushSizes.allSatisfy { $0 <= flushBound })
         #expect(average <= 6.5)
         #expect((setsPerMinute.max() ?? 0) <= flushBound)

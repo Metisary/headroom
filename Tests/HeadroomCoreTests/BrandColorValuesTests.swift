@@ -261,6 +261,17 @@ struct BrandColorValuesTests {
 
     /// The Antigravity title accent clears WCAG AA small text on both raised tile stops and
     /// every widget container stop, in each scheme.
+    @Test func museTextAccentClearsSmallTextContrastOnEverySurface() throws {
+        #expect(HeadroomBrandColorValues.muse == HeadroomRGBColor(red: 0.34, green: 0.36, blue: 0.40))
+        for dark in [false, true] {
+            let accent = try #require(HeadroomWidgetColorValues.textAccent(for: ProviderID.muse.raw, dark: dark))
+            for surface in raisedTileFillColors(dark: dark) + widgetContainerColors(dark: dark) {
+                let measured = contrastRatio(accent, surface)
+                #expect(measured >= 4.5, "muse accent dark=\(dark): \(measured):1")
+            }
+        }
+    }
+
     @Test func antigravityTextAccentClearsSmallTextContrastOnEverySurface() throws {
         for dark in [true, false] {
             let accent = try #require(HeadroomWidgetColorValues.textAccent(for: ProviderID.antigravity.raw, dark: dark))
@@ -307,7 +318,7 @@ struct BrandColorValuesTests {
     /// Guards the P1 "grey-identity default arm" class of bug: every registered provider
     /// must resolve a real title accent (both schemes), not fall through to `.secondary`.
     @Test func everyRegisteredProviderHasABrandTextAccent() {
-        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity] {
+        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity, .muse] {
             #expect(HeadroomWidgetColorValues.textAccent(for: id.raw, dark: false) != nil, "\(id.raw) light")
             #expect(HeadroomWidgetColorValues.textAccent(for: id.raw, dark: true) != nil, "\(id.raw) dark")
         }

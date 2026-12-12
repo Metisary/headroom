@@ -154,6 +154,9 @@ public enum HeadroomBrandColorValues {
     /// survive AppKit's SVG renderer), so it takes a neutral like the other monochrome marks.
     /// The mark, not this accent, tells them apart.
     public static let antigravity = HeadroomRGBColor(red: 0.36, green: 0.36, blue: 0.38)
+    /// Muse ships a monochrome mark (Muse plan step 6), so it takes a neutral too: a cool one,
+    /// leaning a little further toward blue than Antigravity's.
+    public static let muse = HeadroomRGBColor(red: 0.34, green: 0.36, blue: 0.40)
 
     /// R2C13: the value ceiling for the two monochrome marks. Their artwork shipped at the
     /// numeral's own value (`#F5F5F7` dark / `#0D0D0F` light), which put Cursor's solid cube
@@ -271,6 +274,9 @@ public enum HeadroomWidgetColorValues {
         // Antigravity: a plain neutral at Cursor's legible lightnesses.
         case (ProviderID.antigravity.raw, false): HeadroomRGBColor(red: 0.18, green: 0.18, blue: 0.20)
         case (ProviderID.antigravity.raw, true): HeadroomRGBColor(red: 0.81, green: 0.82, blue: 0.84)
+        // Muse: its cool neutral at Cursor's legible lightnesses.
+        case (ProviderID.muse.raw, false): HeadroomRGBColor(red: 0.17, green: 0.18, blue: 0.21)
+        case (ProviderID.muse.raw, true): HeadroomRGBColor(red: 0.80, green: 0.82, blue: 0.86)
         default: nil
         }
     }
