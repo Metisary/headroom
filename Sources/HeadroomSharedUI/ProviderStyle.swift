@@ -20,6 +20,7 @@ public enum ProviderStyle {
         case .copilot: return scheme == .dark ? "copilot-dark" : "copilot-light"
         case .opencode: return scheme == .dark ? "opencode-dark" : "opencode-light"
         case .antigravity: return scheme == .dark ? "antigravity-dark" : "antigravity-light"
+        case .muse: return scheme == .dark ? "muse-dark" : "muse-light"
         default: return nil
         }
     }

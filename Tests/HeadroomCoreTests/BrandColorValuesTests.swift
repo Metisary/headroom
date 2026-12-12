@@ -150,7 +150,7 @@ struct BrandColorValuesTests {
     @Test(arguments: [
         ("GrokBrandIcon", "grok"), ("CursorBrandIcon", "cursor"),
         ("CopilotBrandIcon", "copilot"), ("OpenCodeBrandIcon", "opencode"),
-        ("AntigravityBrandIcon", "antigravity"),
+        ("AntigravityBrandIcon", "antigravity"), ("MuseBrandIcon", "muse"),
     ])
     func monochromeImagesetsPairTheirDarkFileUnderTheLuminosityAppearance(_ pair: (String, String)) throws {
         let imageset = brandCatalogDirectory.appendingPathComponent("\(pair.0).imageset")
@@ -342,7 +342,7 @@ struct BrandColorValuesTests {
         #expect(HeadroomBrandMark.inkFraction == 13.0 / 15.0)
         let corrections: [(ProviderID, Double)] = [
             (.claude, 1.00), (.codex, 0.92), (.grok, 1.20), (.cursor, 1.03), (.copilot, 1.00),
-            (.opencode, 1.00), (.antigravity, 1.00),
+            (.opencode, 1.00), (.antigravity, 1.00), (.muse, 1.00),
         ]
         for (id, correction) in corrections {
             #expect(HeadroomBrandMark.massCorrection(for: id.raw) == correction, "\(id.raw) mass")
@@ -356,7 +356,7 @@ struct BrandColorValuesTests {
         #expect(HeadroomBrandMark.massCorrection(for: ProviderID.grok.raw) > 1)
         #expect(HeadroomBrandMark.massCorrection(for: ProviderID.codex.raw) < 1)
         // Grok is the sparsest mark, Codex the densest, so they bound the table.
-        for id in [ProviderID.claude, .codex, .cursor, .copilot, .opencode, .antigravity] {
+        for id in [ProviderID.claude, .codex, .cursor, .copilot, .opencode, .antigravity, .muse] {
             #expect(HeadroomBrandMark.massCorrection(for: ProviderID.grok.raw)
                 >= HeadroomBrandMark.massCorrection(for: id.raw))
             #expect(HeadroomBrandMark.massCorrection(for: ProviderID.codex.raw)
@@ -371,7 +371,7 @@ struct BrandColorValuesTests {
     /// 15pt slot, the aspect is preserved rather than padded back to square, and the shorter
     /// dimension is what shrinks (Grok's slash vertically, Cursor's cube horizontally).
     @Test func markSizeFitsTheLargerInkDimensionAndKeepsAspect() {
-        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity] {
+        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity, .muse] {
             let mark = HeadroomBrandMark.markSize(for: id.raw, slot: 15)
             let box = 13 * HeadroomBrandMark.massCorrection(for: id.raw)
             #expect(abs(max(mark.width, mark.height) - box) < 0.0001, "\(id.raw) larger dimension")
@@ -396,6 +396,9 @@ struct BrandColorValuesTests {
         let antigravity = HeadroomBrandMark.markSize(for: ProviderID.antigravity.raw, slot: 15)
         #expect(abs(antigravity.width - 13) < 0.0001)
         #expect(abs(antigravity.height - 13 * 22.1087 / 24) < 0.0001)
+        let muse = HeadroomBrandMark.markSize(for: ProviderID.muse.raw, slot: 15)
+        #expect(abs(muse.width - 13) < 0.0001)
+        #expect(abs(muse.height - 13 * 16.262 / 24) < 0.0001)
     }
 
     @Test func markSizeScalesLinearlyWithTheSlot() {
@@ -1216,6 +1219,10 @@ private let monochromeMarkFiles: [(URL, Bool)] = {
         (appIcons.appendingPathComponent("antigravity-light.svg"), false),
         (catalog.appendingPathComponent("AntigravityBrandIcon.imageset/antigravity-dark.svg"), true),
         (catalog.appendingPathComponent("AntigravityBrandIcon.imageset/antigravity-light.svg"), false),
+        (appIcons.appendingPathComponent("muse-dark.svg"), true),
+        (appIcons.appendingPathComponent("muse-light.svg"), false),
+        (catalog.appendingPathComponent("MuseBrandIcon.imageset/muse-dark.svg"), true),
+        (catalog.appendingPathComponent("MuseBrandIcon.imageset/muse-light.svg"), false),
     ]
 }()
 

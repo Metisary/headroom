@@ -1736,6 +1736,8 @@ private final class GrokDeviceCodeSetupHarness {
         #expect(ProviderStyle.svgResourceName(for: .opencode, scheme: .dark) == "opencode-dark")
         #expect(ProviderStyle.svgResourceName(for: .antigravity, scheme: .light) == "antigravity-light")
         #expect(ProviderStyle.svgResourceName(for: .antigravity, scheme: .dark) == "antigravity-dark")
+        #expect(ProviderStyle.svgResourceName(for: .muse, scheme: .light) == "muse-light")
+        #expect(ProviderStyle.svgResourceName(for: .muse, scheme: .dark) == "muse-dark")
     }
 
     /// U6 (OpenCode plan): the widget families and the Lock Screen read the asset catalog
@@ -1745,7 +1747,7 @@ private final class GrokDeviceCodeSetupHarness {
         let expected: [(ProviderID, String)] = [
             (.claude, "ClaudeBrandIcon"), (.codex, "CodexBrandIcon"), (.grok, "GrokBrandIcon"),
             (.cursor, "CursorBrandIcon"), (.copilot, "CopilotBrandIcon"), (.opencode, "OpenCodeBrandIcon"),
-            (.antigravity, "AntigravityBrandIcon"),
+            (.antigravity, "AntigravityBrandIcon"), (.muse, "MuseBrandIcon"),
         ]
         for (id, asset) in expected {
             #expect(HeadroomWidgetStyle.assetName(for: id.raw) == asset, "\(id.raw) asset")

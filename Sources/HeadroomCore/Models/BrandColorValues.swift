@@ -870,6 +870,9 @@ public enum HeadroomBrandMark {
         // like Copilot it scores a little under Claude by optical size. At 1.00 it is 13pt
         // wide, Claude's width, which keeps the title gap level with the other marks.
         case ProviderID.antigravity.raw: 1.00
+        // Muse 1.00: a looping stroke about 1.5 times wider than tall, so like Antigravity
+        // it sits at 13pt wide, Claude's width, and keeps the title gap level.
+        case ProviderID.muse.raw: 1.00
         default: 1.0
         }
     }
@@ -898,6 +901,7 @@ public enum HeadroomBrandMark {
         // OpenCode's block is a 4:5 portrait (its official 240 × 300 artboard is all ink).
         case ProviderID.opencode.raw: 240.0 / 300.0
         case ProviderID.antigravity.raw: 24.0 / 22.1087
+        case ProviderID.muse.raw: 24.0 / 16.262
         default: 1.0
         }
     }

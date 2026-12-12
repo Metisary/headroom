@@ -16,6 +16,7 @@ public enum HeadroomWidgetStyle {
         case ProviderID.copilot.raw: "CopilotBrandIcon"
         case ProviderID.opencode.raw: "OpenCodeBrandIcon"
         case ProviderID.antigravity.raw: "AntigravityBrandIcon"
+        case ProviderID.muse.raw: "MuseBrandIcon"
         default: nil
         }
     }
