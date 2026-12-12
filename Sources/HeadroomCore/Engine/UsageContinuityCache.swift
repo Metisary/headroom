@@ -436,11 +436,19 @@ enum UsageContinuityPolicy {
 
     static let rememberedReason = FailureReason.transient("Last known usage")
 
+    /// `awaitingSetupFinalRefresh` is true while this account's setup handoff waits for its
+    /// final refresh; only Muse reads it.
     static func mergedSnapshot(
         _ fresh: UsageSnapshot,
         with prior: UsageSnapshot?,
-        at mergeDate: Date
+        at mergeDate: Date,
+        awaitingSetupFinalRefresh: Bool = false
     ) -> UsageSnapshot {
+        if fresh.providerID == .muse,
+           let merged = museMergedSnapshot(fresh, with: prior, at: mergeDate,
+                                           awaitingSetupFinalRefresh: awaitingSetupFinalRefresh) {
+            return merged
+        }
         if case .stale(let reason) = fresh.freshness,
            fresh.windows.isEmpty,
            let prior,
@@ -454,6 +462,63 @@ enum UsageContinuityPolicy {
             return fresh
         }
         return preservingClaudeWeeklySubLimits(in: fresh, from: prior)
+    }
+
+    static let museNoUsageReason = FailureReason.transient("No usage reported")
+
+    /// Muse's empty reply (`server_sent_no_usage`) is a live snapshot whose rows are all
+    /// unavailable, and it also arrives while the subscription is exhausted. So an earlier real
+    /// reading that is still valid is kept, dimmed and with its own anchors, rather than
+    /// replaced by "No reading yet". Nil hands the merge to the shared rules.
+    ///
+    /// Muse readings carry no account identity, so a permanent state (signed out, CLI missing,
+    /// update required) keeps nothing: a later timeout or empty reply then has nothing to carry
+    /// across a possible change of account. While setup waits for its final refresh nothing is
+    /// carried either, because the sign-in may have been another account and setup completes
+    /// only on a live reading.
+    private static func museMergedSnapshot(
+        _ fresh: UsageSnapshot,
+        with prior: UsageSnapshot?,
+        at mergeDate: Date,
+        awaitingSetupFinalRefresh: Bool
+    ) -> UsageSnapshot? {
+        switch fresh.freshness {
+        case .stale(let reason):
+            return reason.isPermanent || awaitingSetupFinalRefresh ? fresh : nil
+        case .live where !fresh.windows.isEmpty && fresh.windows.allSatisfy(\.freshness.isUnavailable):
+            let empty = museStableEmptyReply(fresh, prior: prior)
+            guard !awaitingSetupFinalRefresh, let prior else { return empty }
+            let retained = snapshotByRetainingValidWindows(prior, reason: museNoUsageReason, at: mergeDate)
+            guard retained.windows.contains(where: { $0.observedAt != nil || $0.freshness.observedAt != nil }) else {
+                return empty
+            }
+            let retainedRoles = Set(retained.windows.map(museRole))
+            let windows = (retained.windows + empty.windows.filter { !retainedRoles.contains(museRole($0)) })
+                .enumerated()
+                .sorted { (museRole($0.element), $0.offset) < (museRole($1.element), $1.offset) }
+                .map(\.element)
+            return retained.replacingWindows(windows)
+        default:
+            return nil
+        }
+    }
+
+    /// 0 for the session row, 1 for weekly: the provider's fixed order.
+    private static func museRole(_ window: UsageWindow) -> Int {
+        window.kind == .weekly ? 1 : 0
+    }
+
+    /// Each unavailable row takes the prior same-role unavailable row's `since` and kind, so
+    /// repeated empty replies are identical and the phone key and the menu-bar window choice
+    /// do not churn.
+    private static func museStableEmptyReply(_ fresh: UsageSnapshot, prior: UsageSnapshot?) -> UsageSnapshot {
+        let windows = fresh.windows.map { window -> UsageWindow in
+            guard let previous = prior?.windows.first(where: {
+                museRole($0) == museRole(window) && $0.observedAt == nil
+            }), case .unavailable(let since) = previous.freshness else { return window }
+            return MuseProvider.unavailable(previous.kind, since: since)
+        }
+        return fresh.replacingWindows(windows)
     }
 
     private static func snapshotByRetainingValidWindows(
