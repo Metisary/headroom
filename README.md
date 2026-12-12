@@ -1,8 +1,8 @@
 # Headroom
 
 **How much of your AI subscriptions do you have left?** Headroom answers that from the macOS menu
-bar for Claude, ChatGPT/Codex, Grok, Cursor, Antigravity, GitHub Copilot and OpenCode Go: every 5-hour,
-weekly and monthly limit, side by side, with when each one resets.
+bar for Claude, ChatGPT/Codex, Grok, Cursor, Antigravity, GitHub Copilot, OpenCode Go and Meta Muse:
+every 5-hour, weekly and monthly limit, side by side, with when each one resets.
 
 <p align="center">
   <img src="docs/images/popover.png" width="640" alt="The Headroom popover in dark mode showing usage for Claude, Codex, Grok, Cursor and OpenCode, plus API spend">
@@ -15,7 +15,8 @@ weekly and monthly limit, side by side, with when each one resets.
   its widgets show what your Mac reads, synced through iCloud.
 
 Requires macOS 15 or later on Apple silicon, plus the official CLI for each subscription you
-want to track (`claude`, `codex`, `grok`, `cursor-agent`, `agy`, `copilot` or `opencode`), signed in.
+want to track (`claude`, `codex`, `grok`, `cursor-agent`, `agy`, `copilot`, `opencode` or `muse`),
+signed in.
 
 ## What it shows
 
