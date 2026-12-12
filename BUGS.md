@@ -1638,6 +1638,38 @@ pane builds its rows from `APIKeyProvider.allCases`, which has no Cursor entry
 (`Sources/HeadroomApp/UI/SettingsPanes.swift`), so `CursorOnDemandSpendProvider` can't be enabled
 in the real app. Add a key-free row to that pane.
 
+## Muse: live checks still open (2026-12-12)
+
+Feasibility record: `docs/solutions/muse-cli-usage-feasibility.md`. Muse Code 1.4.28 was only
+ever seen answering `server_sent_no_usage` (signed in) and the signed-out line.
+
+- **The populated shape is unverified (merge gate).** The `allowance` key, both windows, the
+  units of `usedPercent`, `resetsAtMs` and `windowDurationMins` come from the CLI's exported wire
+  schema, and the fixture is synthetic. Capture a real reply from normal Muse use in a new window
+  (after 2026-12-14 00:00 UTC, never a session Headroom starts), add a sanitized `real` fixture,
+  and read twice a few minutes apart with no turn between to see whether `observedAtMs` moves. Add
+  an age guard only if it shows a cached server reply.
+- **`no_allowance` is read as transient.** It probably means signed in with no subscription.
+  Once a live reply confirms that, map it to `.noActivePlan` with Muse copy in
+  `recoveryPresentation` and `syncedPlanName` (they match OpenCode only today).
+- **`api_key` has no copy.** Headroom clears `META_API_KEY` on every spawn, so it should never
+  see it; if it does, it reads as transient.
+- **An expired session is unverified.** Only the never-signed-in line is pinned. What the
+  non-TTY `muse usage --json` prints when a stored session has expired (and whether it tries a
+  refresh inside the 50 s deadline) is unknown; check it if it happens naturally, never by
+  editing the credential.
+- **An account switch between two polls is unseen.** Muse readings carry no identity, so a
+  `muse logout && muse login` to another account keeps the old account's stale numbers on screen
+  until the first populated reply replaces them. Permanent states (signed out, update required)
+  carry nothing, so the window is only a switch completed between two polls. Same parity
+  exception as OpenCode and Antigravity.
+- **Extra accounts.** An empty `XDG_CONFIG_HOME` reads signed out without falling back, but
+  nobody has proven `muse login` writes its credential under a scratch config home. Until then
+  Muse is single-account.
+- **Eight loading pills and the native look.** The eight-pill halftone row (4.5 pt pills) and
+  the all-providers popover with Muse are pinned by tests and offscreen renders only; look at
+  the live `MenuBarExtra` popover in both appearances before release.
+
 ## OpenCode: live checks still open (updated 2026-11-13)
 
 Feasibility record: `docs/solutions/opencode-cli-usage-feasibility.md` ("Live checks,
