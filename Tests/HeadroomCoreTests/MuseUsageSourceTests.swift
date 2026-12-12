@@ -29,7 +29,7 @@ private enum MuseFixture {
             stdout: try data(name, "stdout"),
             overflowed: false,
             timedOut: false,
-            printedSignedOutLine: stderr.contains(MuseUsageClassifier.signedOutLine)
+            printedSignedOutLine: MuseUsageClassifier.isSignedOutStderr(Data(stderr.utf8))
         )
     }
 }
@@ -114,6 +114,28 @@ struct MuseUsageClassifierTests {
         #expect(MuseUsageClassifier.classifyUsage(huge) == .failed(.formatChanged(.outputTooLarge)))
     }
 
+    @Test func aFailingExitIsNeverNoReadingYet() {
+        let empty = #"{"allowance":null,"reason":"server_sent_no_usage","schemaVersion":1}"#
+        #expect(MuseUsageClassifier.classifyUsage(output(exit: 1, empty)) == .failed(.transient(.clientFailed)))
+    }
+
+    @Test func onlyTheWholeSignedOutLineIsASignOut() {
+        let line = "muse usage: not logged in: run `muse login` first"
+        #expect(MuseUsageClassifier.isSignedOutStderr(Data("\(line)\n".utf8)))
+        #expect(MuseUsageClassifier.isSignedOutStderr(Data("warning: x\n\(line)\n".utf8)))
+        #expect(!MuseUsageClassifier.isSignedOutStderr(Data("error: server said \"\(line)\"\n".utf8)))
+        #expect(!MuseUsageClassifier.isSignedOutStderr(Data("not logged in: run `muse login` first\n".utf8)))
+    }
+
+    @Test func absurdButFiniteValuesAreAFormatChangeNotACrash() {
+        func reply(duration: String, resetsAtMs: String) -> MuseRunOutput {
+            output(exit: 0, #"{"allowance":{"observedAtMs":1797206400000,"tier":"t","window":{"usedPercent":1,"windowDurationMins":"# + duration + #","resetsAtMs":"# + resetsAtMs + #"},"weekly":{"usedPercent":1,"resetsAtMs":1797724800000}},"schemaVersion":1}"#)
+        }
+        #expect(MuseUsageClassifier.classifyUsage(reply(duration: "1e300", resetsAtMs: "1797224400000")) == .failed(.formatChanged(.usageValues)))
+        #expect(MuseUsageClassifier.classifyUsage(reply(duration: "300", resetsAtMs: "1e300")) == .failed(.formatChanged(.usageValues)))
+        #expect(MuseUsageClassifier.classifyUsage(reply(duration: "300", resetsAtMs: "-5")) == .failed(.formatChanged(.usageValues)))
+    }
+
     @Test func permanentStatesAreExactlyTheSetupOnes() {
         #expect(MuseCaptureFailure.signedOut.failureReason.isPermanent)
         #expect(MuseCaptureFailure.cliMissing.failureReason.isPermanent)
@@ -129,7 +151,7 @@ struct MuseCommandTests {
 
     @Test func environmentClearsKeysAndSetsReadFlags() {
         let env = MuseCLI.environment(
-            inherited: ["META_API_KEY": "k", "MUSE_AUTH_PATH": "/x", "MUSE_CHANNEL": "beta", "HOME": "/h", "PATH": "/old"],
+            inherited: ["XDG_CONFIG_HOME": "/elsewhere", "META_API_KEY": "k", "MUSE_AUTH_PATH": "/x", "MUSE_CHANNEL": "beta", "HOME": "/h", "PATH": "/old"],
             loginPath: "/login"
         )
         #expect(env == ["HOME": "/h", "PATH": "/login", "MUSE_NO_AUTO_UPDATE": "1", "MUSE_LOGIN": "0"])
@@ -140,7 +162,7 @@ struct MuseCommandTests {
         #expect(script.contains("'/bin/muse' login"))
         #expect(!script.contains("logout"))
         #expect(!script.contains("MUSE_LOGIN"))
-        #expect(script.contains("unset META_API_KEY"))
+        #expect(script.contains("unset META_API_KEY XDG_CONFIG_HOME"))
         #expect(script.contains("( exit $headroom_signin_status )"))
         let reset = MuseCLI.loginScript(executablePath: "/bin/muse", purpose: .reset)
         #expect(reset.contains("'/bin/muse' logout\necho\n'/bin/muse' login"))
@@ -239,13 +261,14 @@ struct MuseCLIUsageSourceProcessTests {
         #expect(fake.argv == ["--version"])
     }
 
-    @Test func passingVersionIsReusedOnTimerPolls() async throws {
+    @Test func everyReadChecksTheVersionFirst() async throws {
+        // The launcher picks its binary from a version file, so a passing version is never reused.
         let fake = try FakeMuse()
         try fake.set("usage", fixture: "usage-no-usage")
         let source = fake.source()
         _ = await source.capture()
         _ = await source.capture()
-        #expect(fake.argv == ["--version", "usage --json", "usage --json"])
+        #expect(fake.argv == ["--version", "usage --json", "--version", "usage --json"])
     }
 
     @Test func missingCLIIsReported() async {

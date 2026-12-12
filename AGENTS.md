@@ -991,15 +991,15 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   JSON object. Headroom never runs `muse exec`, a prompt, `serve` or the MSP host, never calls
   Meta itself and never reads Muse's credential file. `MuseCommand` (`--version`, `usage --json`)
   is a closed set; keep it closed. Rules that are load-bearing:
-  - Every spawn removes `META_API_KEY` and every inherited `MUSE_*`, then sets
+  - Every spawn removes `META_API_KEY`, `XDG_CONFIG_HOME` and every inherited `MUSE_*`, then sets
     `MUSE_NO_AUTO_UPDATE=1`, `MUSE_LOGIN=0` and the login PATH (`MuseCLI.environment`): a key
     answers for pay-as-you-go instead of the account, the launcher self-updates hourly, and on an
     auth denial it can open a browser login. The sign-in script clears the same variables but
     never sets `MUSE_LOGIN=0`. stdin is `/dev/null`, the deadline 50 s (a token refresh inside
     the launcher must not be killed mid-write), stdout capped at 64 KB.
   - The floor is 1.4.28, the only version whose JSON was observed; below it the read is refused
-    before `usage` runs ("Muse usage needs Muse Code 1.4.28 or newer"). The verdict is memoized
-    like OpenCode's.
+    before `usage` runs ("Muse usage needs Muse Code 1.4.28 or newer"). Every read asks, because
+    the launcher picks its binary from its own version file.
   - Classify from exit status and JSON `reason`; the one stderr match is the pinned signed-out
     line (exit 1, empty stdout). `no_allowance`, `api_key` and unknown reasons are transient until
     seen live; an unknown `schemaVersion` is `.decode` with ordinary backoff.

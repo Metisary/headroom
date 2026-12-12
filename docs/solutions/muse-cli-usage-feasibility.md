@@ -37,8 +37,9 @@ Each claim below is marked: (live) was observed with the real CLI on the contrib
   behaviour was observed (`MuseCLIUsageSource.minimumVersion`). Below it the read is refused
   before `usage` runs and the card reads "Muse usage needs Muse Code 1.4.28 or newer" with
   **Update Muse Code**, as OpenCode does.
-- The version verdict is memoized per symlink-resolved path and modification date. A user
-  request (Refresh, Check Now, a setup check) asks again.
+- Every read runs `--version` first; nothing is memoized. The launcher picks its binary from its
+  own version file, so the launcher's path and modification date say nothing about the version
+  that will answer.
 
 ## How a read runs (as built)
 
@@ -48,8 +49,11 @@ Each claim below is marked: (live) was observed with the real CLI on the contrib
   login-shell PATH (`MuseCLI.environment`). `META_API_KEY` would answer for a pay-as-you-go key
   instead of the account (reason `api_key`); the launcher self-updates up to hourly without
   `MUSE_NO_AUTO_UPDATE`; and on an auth denial it may start a browser device-code login when
-  stderr is a TTY unless `MUSE_LOGIN=0` (source). `XDG_CONFIG_HOME` and `HOME` are left as they
-  are, so the read uses the default login.
+  stderr is a TTY unless `MUSE_LOGIN=0` (source). `XDG_CONFIG_HOME` is removed too, in the reads
+  and in the sign-in and reset scripts: it moves the credential, and Headroom's value and the
+  Terminal shell's can differ, so a reset could sign out one login while the check reads
+  another. Everything uses the `HOME` default. A user who sets `XDG_CONFIG_HOME` for their own
+  Muse use signs in once more through Headroom.
 - Working folder `~/Library/Application Support/Headroom/MuseProbe`, stdin `/dev/null`, a 50 s
   deadline (generous so a token refresh inside the launcher is never killed mid-write), a 64 KB
   stdout cap, and the process group killed at the deadline. The lane is `serial("muse-cli")`.

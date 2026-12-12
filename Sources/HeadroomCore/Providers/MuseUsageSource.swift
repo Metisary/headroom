@@ -129,6 +129,17 @@ enum MuseUsageClassifier {
     /// Verified on 1.4.28 with an empty config home and no TTY: exit 1, empty stdout, and
     /// "muse usage: not logged in: run `muse login` first" on stderr.
     static let signedOutLine = "not logged in: run `muse login` first"
+    static let signedOutStderrLine = "muse usage: \(signedOutLine)"
+    /// Stderr is held only up to this cap, only to match the one pinned line, then dropped.
+    static let stderrCap = 4_096
+
+    /// True only when a whole stderr line is the pinned signed-out line, so an error that
+    /// quotes the phrase is not read as a sign-out.
+    static func isSignedOutStderr(_ data: Data) -> Bool {
+        !(data.count > stderrCap) && String(decoding: data, as: UTF8.self)
+            .split(whereSeparator: \.isNewline)
+            .contains { $0.trimmingCharacters(in: .whitespaces) == signedOutStderrLine }
+    }
     static let supportedSchemaVersion = 1
     static let noUsageReason = "server_sent_no_usage"
     static let noAllowanceReason = "no_allowance"
@@ -152,9 +163,11 @@ enum MuseUsageClassifier {
             return classify(envelope)
         case 1:
             if output.printedSignedOutLine, isBlank(output.stdout) { return .failed(.signedOut) }
-            // A failing exit never yields numbers, but an empty reply's reason still names it.
+            // A failing exit never yields a reading, not even "No reading yet", but a failing
+            // empty reply's reason still names it.
             if let envelope = try? JSONDecoder().decode(MuseUsageEnvelopeDTO.self, from: output.stdout),
-               envelope.schemaVersion == supportedSchemaVersion, envelope.allowance == nil {
+               envelope.schemaVersion == supportedSchemaVersion, envelope.allowance == nil,
+               envelope.reason != noUsageReason {
                 return classifyEmpty(reason: envelope.reason)
             }
             return .failed(.transient(.clientFailed))
@@ -203,11 +216,16 @@ struct MuseAllowanceDTO: Decodable {
     let window: Window
     let weekly: Window
 
-    /// Nil when a value the windows need is not finite, is negative, or the session window
-    /// has no positive whole-minute duration.
+    /// Bounds that keep `Int` conversion and the countdown formatter from trapping on a
+    /// finite but absurd value: a year of minutes, and resets before the year 2286.
+    static let maximumDurationMinutes: Double = 366 * 24 * 60
+    static let maximumResetsAtMs: Double = 1e13
+
+    /// Nil when a value the windows need is not finite, is negative or out of bounds, or the
+    /// session window has no positive whole-minute duration.
     var allowance: MuseAllowance? {
         guard let duration = window.windowDurationMins, duration.isFinite, duration > 0,
-              duration == duration.rounded(),
+              duration == duration.rounded(), !(duration > Self.maximumDurationMinutes),
               let session = Self.parse(window), let weekly = Self.parse(weekly)
         else { return nil }
         let observedAt = observedAtMs.flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
@@ -215,7 +233,9 @@ struct MuseAllowanceDTO: Decodable {
     }
 
     private static func parse(_ window: Window) -> MuseAllowanceWindow? {
-        guard window.usedPercent.isFinite, window.usedPercent >= 0, window.resetsAtMs.isFinite else { return nil }
+        guard window.usedPercent.isFinite, window.usedPercent >= 0,
+              window.resetsAtMs > 0, window.resetsAtMs < Self.maximumResetsAtMs
+        else { return nil }
         return MuseAllowanceWindow(
             usedPercent: window.usedPercent,
             resetsAt: Date(timeIntervalSince1970: window.resetsAtMs / 1_000)
@@ -236,11 +256,6 @@ public actor MuseCLIUsageSource: MuseUsageSource {
     /// versions between are unverified.
     public static let minimumVersion = MuseVersion(major: 1, minor: 4, patch: 28)
 
-    private struct VersionMemoKey: Equatable {
-        let path: String
-        let modified: Date
-    }
-
     private let resolveExecutable: @Sendable () -> String?
     private let resolveLoginPath: @Sendable () -> String
     private let inheritedEnvironment: @Sendable () -> [String: String]
@@ -251,8 +266,6 @@ public actor MuseCLIUsageSource: MuseUsageSource {
     private let interpreter: String?
 
     private var resolved: (executable: String, loginPath: String)?
-    /// The binary last read as passing. Reused by timer polls only; a user request asks again.
-    private var passingVersion: VersionMemoKey?
 
     public init(
         resolveExecutable: @escaping @Sendable () -> String? = { MuseCLI.resolveExecutable() },
@@ -300,14 +313,10 @@ public actor MuseCLIUsageSource: MuseUsageSource {
         let environment = MuseCLI.environment(inherited: inheritedEnvironment(), loginPath: loginPath)
         try? FileManager.default.createDirectory(atPath: workingDirectory, withIntermediateDirectories: true)
 
-        // Below the floor the read is refused before `usage` runs.
-        let memoKey = Self.memoKey(for: executable)
-        if memoKey == nil || memoKey != passingVersion || UserRequestedProbeContext.isUserRequested {
-            passingVersion = nil
-            let version = await run(.version, executable: executable, environment: environment)
-            if let failure = MuseUsageClassifier.classifyVersion(version) { return .failed(failure) }
-            passingVersion = memoKey
-        }
+        // Below the floor the read is refused before `usage` runs. Every read asks: the launcher
+        // picks its binary from a version file, so its own path and date prove nothing.
+        let version = await run(.version, executable: executable, environment: environment)
+        if let failure = MuseUsageClassifier.classifyVersion(version) { return .failed(failure) }
 
         guard let usage = await run(.usage, executable: executable, environment: environment) else {
             return .failed(.transient(.spawnFailed))
@@ -339,13 +348,6 @@ public actor MuseCLIUsageSource: MuseUsageSource {
     private struct ResolvedLaunch: Sendable {
         let executable: String
         let loginPath: String
-    }
-
-    private static func memoKey(for executable: String) -> VersionMemoKey? {
-        let target = URL(fileURLWithPath: executable).resolvingSymlinksInPath().path
-        guard let modified = (try? FileManager.default.attributesOfItem(atPath: target))?[.modificationDate] as? Date
-        else { return nil }
-        return VersionMemoKey(path: target, modified: modified)
     }
 
     private func run(_ command: MuseCommand, executable: String, environment: [String: String]) async -> MuseRunOutput? {
@@ -393,18 +395,13 @@ enum MuseProcessRunner {
         var chunk = Data()
         var overflowed = false
         var errorOpen = true
-        let marker = Data(MuseUsageClassifier.signedOutLine.utf8)
-        // Only the tail a marker could straddle is kept between chunks, then dropped.
-        var errorTail = Data()
-        var printedSignedOutLine = false
+        var errorText = Data()
         while Date() < end, process.readOutput(
             into: &chunk,
             errorOpen: &errorOpen,
             deadline: end,
             onError: { error in
-                errorTail.append(error)
-                if errorTail.range(of: marker) != nil { printedSignedOutLine = true }
-                errorTail = errorTail.suffix(marker.count - 1)
+                if !(errorText.count > MuseUsageClassifier.stderrCap) { errorText.append(error) }
             }
         ) {
             if !overflowed {
@@ -422,7 +419,7 @@ enum MuseProcessRunner {
             stdout: output,
             overflowed: overflowed,
             timedOut: exitCode == nil && !(Date() < end),
-            printedSignedOutLine: printedSignedOutLine
+            printedSignedOutLine: MuseUsageClassifier.isSignedOutStderr(errorText)
         )
     }
 }

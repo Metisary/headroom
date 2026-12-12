@@ -11,7 +11,9 @@ public enum MuseCLI {
 
     /// `META_API_KEY` overrides the account login (pay-as-you-go, reason `api_key`), and every
     /// inherited `MUSE_*` can move the credential (`MUSE_AUTH_PATH`) or the update channel.
-    public static let clearedVariables = ["META_API_KEY"]
+    /// `XDG_CONFIG_HOME` also moves the credential, and Headroom's value and Terminal's can
+    /// differ, so reads, sign-in and reset all use the `HOME` default.
+    public static let clearedVariables = ["META_API_KEY", "XDG_CONFIG_HOME"]
     public static let clearedVariablePrefix = "MUSE_"
 
     /// The launcher self-updates up to hourly unless told not to, and on an auth denial it may
