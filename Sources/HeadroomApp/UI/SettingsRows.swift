@@ -282,6 +282,10 @@ enum SettingsCopy {
     /// variables has a Terminal that reads elsewhere, so the Terminal claim stays "normally".
     static let opencodeBuiltInSignInWarning = "This adds an OpenCode Console login to the default OpenCode setup on this Mac, which Terminal normally uses too, and makes it the active login. A saved API key stays saved. To track a different Console account without changing this one, add it as a separate account."
 
+    /// Muse plan step 4: Sign Out & Set Up Again runs `muse logout`, then `muse login`, on the
+    /// CLI's one login. Muse is single-account, so there is no "add it separately" escape.
+    static let museBuiltInResetWarning = "Muse Code signs out in Terminal, then signs in again. This changes the default Muse Code login on this Mac, which Terminal normally uses too."
+
     /// KTD11: upstream's logout asks in Terminal which login to remove and removes only that one.
     static let opencodeBuiltInResetWarning = "OpenCode asks in Terminal which login to sign out, then signs in to Console again. This changes the default OpenCode setup on this Mac, which Terminal normally uses too. Only the login you pick is removed. To track a different Console account instead, add it as a separate account."
 }

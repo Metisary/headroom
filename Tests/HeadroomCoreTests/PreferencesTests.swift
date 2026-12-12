@@ -335,7 +335,12 @@ struct PreferencesTests {
             // KTD13: appended, never inserted, so every stored key above keeps its meaning.
             "opencodeSubscription",
             "antigravitySubscription",
+            "museSubscription",
         ])
+        #expect(UsageSurface.museSubscription.providerID == .muse)
+        #expect(UsageSurface.museSubscription.isSubscription)
+        #expect(!UsageSurface.museSubscription.isEnabledByDefault)
+        #expect(UsageSurface.subscription(for: .muse) == .museSubscription)
         #expect(UsageSurface.opencodeSubscription.providerID == .opencode)
         #expect(UsageSurface.opencodeSubscription.isSubscription)
         #expect(UsageSurface.subscription(for: .opencode) == .opencodeSubscription)

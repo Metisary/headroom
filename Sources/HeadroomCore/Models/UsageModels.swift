@@ -737,6 +737,7 @@ public enum UsageSurface: String, CaseIterable, Sendable, Codable, Equatable {
     /// subscriptions, so no stored raw value or `allCases` position moves.
     case opencodeSubscription
     case antigravitySubscription
+    case museSubscription
 
     public var providerID: ProviderID {
         switch self {
@@ -747,6 +748,7 @@ public enum UsageSurface: String, CaseIterable, Sendable, Codable, Equatable {
         case .copilotSubscription: return .copilot
         case .opencodeSubscription: return .opencode
         case .antigravitySubscription: return .antigravity
+        case .museSubscription: return .muse
         }
     }
 
@@ -763,13 +765,14 @@ public enum UsageSurface: String, CaseIterable, Sendable, Codable, Equatable {
         case .cursorAPI: return "Cursor on-demand spend"
         case .opencodeSubscription: return "OpenCode subscription"
         case .antigravitySubscription: return "Antigravity subscription"
+        case .museSubscription: return "Muse subscription"
         }
     }
 
     public var isSubscription: Bool {
         switch self {
         case .claudeSubscription, .codexSubscription, .grokSubscription, .cursorSubscription, .copilotSubscription,
-             .opencodeSubscription, .antigravitySubscription:
+             .opencodeSubscription, .antigravitySubscription, .museSubscription:
             return true
         case .anthropicAPI, .openAIAPI, .xaiAPI, .cursorAPI:
             return false
@@ -783,7 +786,7 @@ public enum UsageSurface: String, CaseIterable, Sendable, Codable, Equatable {
         // R11: OpenCode is off for fresh installs and upgrades alike, like Grok, Cursor and
         // Copilot before it, and Antigravity after it.
         case .grokSubscription, .cursorSubscription, .copilotSubscription, .opencodeSubscription,
-             .antigravitySubscription, .anthropicAPI, .openAIAPI, .xaiAPI, .cursorAPI:
+             .antigravitySubscription, .museSubscription, .anthropicAPI, .openAIAPI, .xaiAPI, .cursorAPI:
             return false
         }
     }

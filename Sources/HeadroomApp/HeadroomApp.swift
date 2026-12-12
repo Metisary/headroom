@@ -8,7 +8,7 @@ import HeadroomCore
 
 /// Entry point. Supports hidden diagnostics: `--probe-claude` / `--probe-codex` /
 /// `--probe-grok` / `--probe-cursor` / `--probe-copilot` / `--probe-opencode` /
-/// `--probe-antigravity` run the real
+/// `--probe-antigravity` / `--probe-muse` run the real
 /// provider capture once and print parsed windows; `--probe-spend <openai|anthropic|xai> [--key-file <path>]` verifies a key-based
 /// API-spend path; `--dump-phone-sync` decodes the iCloud KVS payload the Mac published for
 /// the iPhone; `--bench-ui` measures the popover and Settings offscreen (`UIBenchHarness`).
@@ -42,6 +42,10 @@ enum Entry {
         }
         if CommandLine.arguments.contains("--probe-antigravity") {
             runAntigravityProbe()
+            return
+        }
+        if CommandLine.arguments.contains("--probe-muse") {
+            runMuseProbe()
             return
         }
         if CommandLine.arguments.contains("--probe-spend") {
@@ -382,6 +386,39 @@ enum Entry {
                 default: detail = ""
                 }
                 print("RESULT: \(failure.outcome)\(detail)")
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+    }
+
+    /// `--probe-muse`: one read through the official `muse usage --json`. Prints the parsed
+    /// rows or the outcome name with its stage or cause only: never raw output, the tier or
+    /// anything identifying.
+    private static func runMuseProbe() {
+        print("Muse Code: \(MuseCLI.resolveExecutable() == nil ? "missing" : "available")")
+        let semaphore = DispatchSemaphore(value: 0)
+        Task {
+            let capture = await MuseCLIUsageSource().capture()
+            switch capture {
+            case .allowance(let allowance):
+                let snapshot = await MuseProvider(source: CapturedMuseUsageSource(result: capture)).fetchSnapshot()
+                print("RESULT: live Muse snapshot, parsed \(snapshot.windows.count) window(s):")
+                print("  session window: \(allowance.sessionDurationMinutes) min")
+                print("  server observation: \(allowance.observedAt.map { ISO8601DateFormatter().string(from: $0) } ?? "missing")")
+                for window in snapshot.windows {
+                    print("  • \(window.kind.shortLabel)  \(Int(window.percentUsed.rounded()))% used  \(ResetDiagnostic.line(for: window.resetSchedule, observedAt: snapshot.capturedAt, now: Date()))")
+                }
+            case .noUsageReported:
+                print("RESULT: noUsageReported (signed in; the server sent no usage data, shown as No reading yet)")
+            case .failed(let failure):
+                let detail: String
+                switch failure {
+                case .formatChanged(let stage): detail = " (stage: \(stage.rawValue))"
+                case .transient(let cause): detail = " (cause: \(cause.rawValue))"
+                default: detail = ""
+                }
+                print("RESULT: \(failure)\(detail)")
             }
             semaphore.signal()
         }
@@ -1093,6 +1130,25 @@ enum AppComposition {
     }
     static let claudeExecutableLocator = CLIExecutableLocator.claude()
 
+    /// The one Muse read path per launch, so the resolved path and the version memo are shared.
+    static let museUsageSource = makeMuseCLISource()
+
+    /// The launches that must never start `muse`: demo runs, the render and bench harnesses
+    /// and the XCTest host.
+    static func usesInertMuse(
+        arguments: [String] = CommandLine.arguments,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        usesInertPhoneSync(arguments: arguments, environment: environment)
+    }
+
+    static func makeMuseCLISource(
+        arguments: [String] = CommandLine.arguments,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> any MuseUsageSource {
+        usesInertMuse(arguments: arguments, environment: environment) ? InertMuseUsageSource() : MuseCLIUsageSource()
+    }
+
     /// The one Antigravity read path per launch. One source keeps the resolved path, the
     /// version memo and the sticky stops (a turn-spending answer, a sign-in prompt) for every
     /// provider instance the store builds.
@@ -1183,6 +1239,9 @@ enum AppComposition {
             // KTD10: each extra gets its own four XDG folders, so OpenCode carries the tested
             // envelope like Grok (matches `OpenCodeProvider.accountCapacity`).
             SubscriptionProviderRegistration(id: .opencode, accountCapacity: AccountRegistry.testedEnvelope, factory: makeOpenCodeProvider),
+            // No per-account config isolation is proven for `muse`, so Muse stays single-account
+            // (matches `MuseProvider.accountCapacity`).
+            SubscriptionProviderRegistration(id: .muse, accountCapacity: 1, factory: makeMuseProvider),
         ]
     }
 
@@ -1632,6 +1691,16 @@ enum AppComposition {
     }
 
     @MainActor
+    private static func makeMuseProvider(
+        account: ProviderAccount,
+        credentials _: CredentialStore,
+        builtInClaudeWorkspace _: URL
+    ) -> any UsageProvider {
+        guard account.isBuiltIn else { return UnavailableAccountProvider(account: account) }
+        return MuseProvider(source: museUsageSource)
+    }
+
+    @MainActor
     private static func makeAntigravityProvider(
         account: ProviderAccount,
         credentials _: CredentialStore,
@@ -1886,6 +1955,17 @@ private struct UnavailableAccountProvider: UsageProvider {
 private struct CapturedOpenCodeUsageSource: OpenCodeUsageSource {
     let capture: OpenCodeCapture
     func capture(home _: OpenCodeAccountHome) async -> OpenCodeCapture { capture }
+}
+
+/// `--probe-muse` turns its one capture into a snapshot without a second spawn.
+private struct CapturedMuseUsageSource: MuseUsageSource {
+    let result: MuseCapture
+    func capture() async -> MuseCapture { result }
+}
+
+/// What an inert launch (`AppComposition.usesInertMuse`) reads instead of `muse`.
+struct InertMuseUsageSource: MuseUsageSource {
+    func capture() async -> MuseCapture { .failed(.transient(.spawnFailed)) }
 }
 
 /// `--probe-antigravity` turns its one capture into a snapshot without a second spawn.
