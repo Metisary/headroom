@@ -13,15 +13,16 @@ public struct HalftonePillRow: View {
         public let origins: [Double]
         public let width: Double
 
-        public static let maximumCount = 7
+        public static let maximumCount = 8
 
         public init(count: Int, labelWidth: Double = 44) {
             let count = min(Self.maximumCount, max(0, count))
             width = labelWidth
             // U3: four slim 3×8; five and six slimmer still at 3×8 so all share the slot.
             // Six 6pt pills leave 1.6pt gaps, so the Refresh button keeps its size;
-            // seven 5pt pills leave 1.5pt gaps in the same slot.
+            // seven 5pt pills leave 1.5pt gaps in the same slot, and eight 4.5pt pills 1.1pt.
             let pillWidth = switch count {
+            case 8: 4.5
             case 7: 5.0
             case 6: 6.0
             case 5: 7.2

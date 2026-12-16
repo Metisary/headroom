@@ -145,7 +145,7 @@ public final class SessionReliabilityRecord {
         case .stale(let reason):
             switch reason.providerSetupOutcome {
             case .claudeLoginRequired, .codexAuthAbsent, .grokAuthAbsent, .cursorAuthAbsent, .copilotSignedOut,
-                 .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut:
+                 .opencodeSignedOut, .opencodeConsoleSignInRequired, .antigravitySignedOut, .museSignedOut:
                 return .signedOut
             case .codexRejectedAuth, .codexSessionUnverified, .grokRejectedAuth, .opencodeSignInExpired:
                 return .rejected

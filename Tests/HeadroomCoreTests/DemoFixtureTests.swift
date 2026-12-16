@@ -207,10 +207,10 @@ struct DemoFixtureTests {
     /// variants pose four API rows and `multi-5` already means five accounts.
     @Test func fiveProviderScenarioMatchesRegistryOrder() async {
         let fixture = DemoFixture.multiFixture(for: .fiveProviders)
-        let beforeOpenCode = DemoFixture.registeredProviderOrder.filter { $0 != .opencode && $0 != .antigravity }
+        let beforeOpenCode = DemoFixture.registeredProviderOrder.filter { ![.opencode, .antigravity, .muse].contains($0) }
         #expect(fixture.accounts.map(\.providerID) == beforeOpenCode)
         #expect(fixture.providers.map(\.id) == beforeOpenCode)
-        #expect(DemoFixture.registeredProviderOrder == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode])
+        #expect(DemoFixture.registeredProviderOrder == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode, .muse])
         #expect(DemoFixture.multiFixture(for: .multiProviders).accounts.map(\.providerID)
             == beforeOpenCode.filter { $0 != .copilot })
         // Single-account like Cursor: the demo must not offer "Add Account…" for Copilot.

@@ -16,6 +16,7 @@ public enum HeadroomWidgetStyle {
         case ProviderID.copilot.raw: "CopilotBrandIcon"
         case ProviderID.opencode.raw: "OpenCodeBrandIcon"
         case ProviderID.antigravity.raw: "AntigravityBrandIcon"
+        case ProviderID.muse.raw: "MuseBrandIcon"
         default: nil
         }
     }
@@ -29,6 +30,7 @@ public enum HeadroomWidgetStyle {
         case ProviderID.copilot.raw: return Color(widgetInk: HeadroomBrandColorValues.copilot)
         case ProviderID.opencode.raw: return Color(widgetInk: HeadroomBrandColorValues.opencode)
         case ProviderID.antigravity.raw: return Color(widgetInk: HeadroomBrandColorValues.antigravity)
+        case ProviderID.muse.raw: return Color(widgetInk: HeadroomBrandColorValues.muse)
         default: return .secondary
         }
     }
@@ -48,6 +50,7 @@ public enum HeadroomWidgetStyle {
         case ProviderID.copilot.raw: "person.2"
         case ProviderID.opencode.raw: "rectangle.portrait"
         case ProviderID.antigravity.raw: "chevron.up"
+        case ProviderID.muse.raw: "infinity"
         default: "circle.dashed"
         }
     }

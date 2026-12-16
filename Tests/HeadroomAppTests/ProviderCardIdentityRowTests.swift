@@ -942,7 +942,7 @@ struct RecoveryRowBudgetTests {
         .opencodeTransientCapture, .antigravityCLIMissing, .antigravityUpdateRequired,
         .antigravityAddAccountUpdateRequired,
         .antigravityUnsupportedClient, .antigravitySignedOut, .antigravityFormatChanged,
-        .antigravityTransientCapture,
+        .antigravityTransientCapture, .museCLIMissing, .museUpdateRequired, .museSignedOut, .museTransientCapture,
     ]
 
     private static var presentations: [(String, ProviderRecoveryPresentation)] {

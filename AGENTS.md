@@ -7,7 +7,7 @@ changes.
 
 A native macOS 15+ menu bar app (Swift 6 / SwiftUI) showing remaining AI-subscription
 usage — 5-hour and weekly windows, reset times, manual renewal dates — for **Claude**,
-**ChatGPT/Codex**, Grok, Cursor, Antigravity, GitHub Copilot and OpenCode (Go), behind one provider
+**ChatGPT/Codex**, Grok, Cursor, Antigravity, GitHub Copilot, OpenCode (Go) and Meta Muse, behind one provider
 abstraction so more can be added. Tahoe uses Liquid
 Glass; Sequoia uses a native material popover surface.
 
@@ -22,7 +22,7 @@ no in-repo definition.
   reliably, and solidly as possible.** A growing number of people rely on Headroom to manage
   their usage; reliability and honesty of the numbers come before new surface area.
 - **Provider parity by default.** Any feature, enhancement, or behavior change applies to all
-  providers (Claude, Codex, Grok, Cursor, Antigravity, Copilot, OpenCode) and to every account of each, unless a provider's
+  providers (Claude, Codex, Grok, Cursor, Antigravity, Copilot, OpenCode, Muse) and to every account of each, unless a provider's
   transport or official-client boundary genuinely prevents it. When parity is not possible,
   say so explicitly in the plan, PR, or reply, with the reason, rather than silently scoping
   the change to one provider. "Cheap for this provider" is never a reason to leave it out.
@@ -67,7 +67,8 @@ output. `/usage` is a free status fetch (no model call), so polling it costs no 
     (openpty + posix_spawn), `ClaudeUsageParser`, `CodexProvider` (+ `UsageHTTPClient`,
     DTOs), `CodexConnection`, the Grok, Cursor and Copilot sources, `OpenCodeProvider` (via
     `OpenCodeUsageSource`, `OpenCodeConnection`), `AntigravityProvider` (via
-    `AntigravityUsageSource`, `AntigravityConnection`), shared login-shell `CLIExecutableResolver`,
+    `AntigravityUsageSource`, `AntigravityConnection`), `MuseProvider` (via `MuseUsageSource`,
+    `MuseConnection`), shared login-shell `CLIExecutableResolver`,
     `RedirectBlocker`, `AccountStorage` (per-account config homes).
   - `Credentials/` — `CredentialStore` (Codex-only), `CodexAuthReader`, `Redaction`.
   - `Engine/` — `PollingEngine` (wake timer), `LaneSchedule` (pure cadence decisions),
@@ -193,7 +194,7 @@ Widgets & iPhone previews the styles but never sets them.
 `HeadroomIOSLockScreenWidget` with its own `HeadroomLockScreenConfigurationIntent`, offers circle,
 rectangle and inline sizes on the iPhone and iPad Lock Screens. Edit Widget offers **Style** (the
 same four names, default **Liquid Level**) and **Provider** (Automatic, Claude, Codex, Grok,
-Cursor, Copilot, OpenCode, Antigravity); there is no Color. Each style draws one approved design per size.
+Cursor, Copilot, OpenCode, Antigravity, Muse); there is no Color. Each style draws one approved design per size.
 Every decision — which provider (circle: home R6 pick;
 rectangle and inline: the two widget providers; Tightest First on Automatic: every synced provider),
 the R8 state order, captions, Cursor and Antigravity pool names, demo labels, status forms, inline text candidates
@@ -255,11 +256,12 @@ Durable reasoning:
   once per chosen interval; status, account set, main account, titles, display block, intervals
   and widget selection force an immediate flush. Change detection ignores timestamps, but a key is
   rewritten once any observation in it advances by a chosen interval, so "Updated" stays honest.
-  One flush writes at most one key per provider plus the manifest and v3: nine with seven
+  One flush writes at most one key per provider plus the manifest and v3: ten with eight
   providers. The publisher test derives that bound from the provider count rather than pinning
-  it. The multi-20 publisher test with Antigravity as the seventh provider (one account), on a
-  2-minute interval, averages 5.4 key writes a minute with a busiest minute of 7 and a largest
-  flush of 7 under the test's provider-by-provider pacing. With six providers, interleaving the
+  it. The multi-20 publisher test with Antigravity and Muse as the seventh and eighth providers
+  (one account each), on a 2-minute interval, averages 6.37 key writes a minute with a busiest
+  minute of 9 and a largest flush of 9 under the test's provider-by-provider pacing (5.4, 7 and 7
+  with seven providers). With six providers, interleaving the
   multi-account providers' reads, so every key changes every minute, measured 6.93 a minute with
   a busiest minute of 8: above the 6.5 average target, and unresolved (BUGS.md). Real iCloud
   throttling is unmeasured until the check-now spike runs.
@@ -267,10 +269,11 @@ Durable reasoning:
   every write (requests and receipt included): 15,000 bytes per provider key, 64,000 for the set.
   Level 1 drops extra accounts' model rows; level 2 caps extras only above 20 per provider. Over
   budget after that, the publisher writes nothing and keeps the last good content. Multi-20 with
-  Spark rows, the single Copilot account, 20 OpenCode accounts and the single Antigravity account
-  measures 35,759 bytes for the whole set at level 0 and 28,106 at level 1 (35,784 and 28,131
-  with a Colab balance and refill day on the Antigravity account; 20 Antigravity accounts with
-  Colab measure 44,734 and 30,618, each key under 15,000). OpenCode's monthly window is a
+  Spark rows, the single Copilot account, 20 OpenCode accounts and the single Antigravity and Muse
+  accounts measures 36,164 bytes for the whole set at level 0 and 28,511 at level 1 (36,189 and
+  28,536 with a Colab balance and refill day on the Antigravity account; 20 Antigravity accounts
+  measure 44,639 and 30,523, and 45,139 and 31,023 with Colab, each key under 15,000). The Muse
+  key is 292 bytes. OpenCode's monthly window is a
   window, not a model row, so level 1 keeps it. Antigravity's four pool rows are `.other` rows,
   so level 1 drops every meter on an extra Antigravity account (BUGS.md); the Colab `u`/`r`
   keys survive every level on the accounts a level keeps. A Colab runtime draining the balance
@@ -301,7 +304,8 @@ envelope** of 20 (`AccountRegistry.testedEnvelope`, Sep 2026 — the bound the s
 `multi-20` demo exercise, not an advertised limit); Cursor is deliberately
 single-account because its CLI exposes no isolated config-home mechanism, and Copilot is
 single-account because a Headroom-owned `COPILOT_HOME` would never receive the session logs
-its meter reads. An extra Antigravity account signs in with `agy`'s file token storage forced
+its meter reads. Muse is single-account until `muse login` is proven to write its credential
+under a scratch `XDG_CONFIG_HOME` (BUGS.md). An extra Antigravity account signs in with `agy`'s file token storage forced
 into its own folder and is read with an isolated `HOME`, so the Keychain login stays the
 built-in account's (see the Antigravity entry below). Snapshots are keyed
 by `AccountKey` (provider + account); one `UsageProvider` instance exists per account. The
@@ -376,7 +380,9 @@ block is never decoded, KTD19 of the OpenCode plan), so a change of the built-in
 login is not followed. Tracked in BUGS.md. Antigravity is not in it either: its `/usage`
 answer is read for quota only, so its readings carry no identity and a change of
 `agy`'s default login is not followed. An extra account's card shows its email (below), but
-the built-in account's Keychain login is never read, so its card shows none.
+the built-in account's Keychain login is never read, so its card shows none. Muse is not in it
+either: `muse usage --json` names no account, so a change of the default Muse Code login is not
+followed (BUGS.md).
 
 **One row for one account (Phase 3).** When the default login is the same account as exactly
 one added account, every display surface shows one row for the pair: the added account's row
@@ -476,12 +482,13 @@ xcodebuild -project Headroom.xcodeproj -scheme HeadroomIOS -destination 'platfor
 # Without the maintainer's Apple team (contributors, CI), append CODE_SIGNING_ALLOWED=NO to both xcodebuild commands: the app tests and the iOS build pass unsigned. `.github/workflows/ci.yml` runs all three checks on the `xcode-27` runner.
 swift run Headroom --probe-claude  # diagnostic: prints live parsed /usage windows
 swift run Headroom --probe-antigravity  # one Antigravity read through agy's no-turn /usage: parsed rows or the outcome name only. On a signed-out agy it prints antigravitySignedOut and the no-op `open` shim keeps the sign-in page closed; see docs/solutions/antigravity-cli-usage-feasibility.md
+swift run Headroom --probe-muse  # one Muse read through `muse usage --json`: parsed windows or the outcome name only (an empty reply prints noUsageReported); see docs/solutions/muse-cli-usage-feasibility.md
 swift run Headroom --probe-opencode [--opencode-home <dir>] [--opencode-executable <path>]  # one OpenCode usage read: parsed windows or the outcome name only. Without --opencode-home it reads the built-in default home (a 2.x client migrates a 1.x home one way: never run it bare on a home that must stay 1.x). --opencode-executable is DEBUG-only and needs --opencode-home; see docs/solutions/opencode-cli-usage-feasibility.md
 Headroom.app/Contents/MacOS/Headroom --dump-phone-sync  # what the Mac published for the phone: key names, sizes, ladder level (signed bundle only; `swift run` has no KVS entitlement)
 swift run Headroom --render-widgets <dir> [--widget-style <id>] [--widget-fixture <name>] [--widget-quick] [--widget-transparent]  # headless widget-style renders + overflow sweep; --widget-transparent renders on transparent backgrounds at 4× for compositing
 swift run Headroom --render-popover <dir> --loading-only  # pinned, offscreen loading checkpoints; native acceptance remains separate
 swift run Headroom --render-popover <dir> [--render-scenario <name>] [--account-layout standard|compact]  # one scenario (light + dark) at the popover's real column width; `--render-scenario remembered` poses remembered rows, `--render-scenario merged` the one-row merge
-swift run Headroom --demo [loading|multi-2|multi-3|multi-5|multi-7|multi-20|multi-mixed|spend-states|spend-retained|banked-resets|five-providers|six-providers|copilot-no-reading|opencode-no-go|opencode-update|opencode-limited|remembered|merged]  # fixture data; loading exercises delayed probes/spend and inert setup; multi-20 is the tested envelope; six-providers is the every-provider demo and now carries all seven providers, Antigravity included, in registry order with Antigravity directly above Copilot (five-providers stays Claude, Codex, Grok, Cursor and Copilot); opencode-no-go, opencode-update and opencode-limited pose the no-Go card, the update-required state and a limited monthly window; remembered shows a live default plus a dimmed and a fully reset remembered row for Claude and Codex, from an in-memory record store; merged shows the default login and the extra that reads the same account as one live row, beside a dimmed remembered row (mock scenario B)
+swift run Headroom --demo [loading|multi-2|multi-3|multi-5|multi-7|multi-20|multi-mixed|spend-states|spend-retained|banked-resets|five-providers|six-providers|copilot-no-reading|opencode-no-go|opencode-update|opencode-limited|muse-no-reading|remembered|merged]  # fixture data; loading exercises delayed probes/spend and inert setup; multi-20 is the tested envelope; six-providers is the every-provider demo and now carries all eight providers, Antigravity and Muse included, in registry order with Antigravity directly above Copilot and Muse last (five-providers stays Claude, Codex, Grok, Cursor and Copilot); opencode-no-go, opencode-update and opencode-limited pose the no-Go card, the update-required state and a limited monthly window; muse-no-reading poses Muse's empty reply beside Claude; remembered shows a live default plus a dimmed and a fully reset remembered row for Claude and Codex, from an in-memory record store; merged shows the default login and the extra that reads the same account as one live row, beside a dimmed remembered row (mock scenario B)
 swift build -c release -Xswiftc -DHEADROOM_BENCH && .build/release/Headroom --bench-ui <popover|scroll|settings|switch|counts|scene|all> [--scenario single|multi3|multi5|multi7|multi20] [--account-layout standard|compact] [--meter-style <format>.<shape>.<fill>] [--pane <pane>] [--runs n] [--json <path>]  # offscreen perf bench: main-thread CPU, frame-by-frame probes, body counts
 # Release builds only. Without -DHEADROOM_BENCH the body counters and the Settings pane seam compile to nothing: timings still run, counts and pane switches don't. Scripts/bench-trace-summary.py slices a Time Profiler trace by its signposts.
 ./Scripts/build-app.sh             # → Headroom.app (LSUIElement), then: open Headroom.app
@@ -676,7 +683,7 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   poll aggressively. **Polling is per account, not per sweep (Sep 2026).** Every account has
   its own due time (last attempt + the chosen interval, with growing backoff after transient
   failures and a four-interval wait for never-signed-in extras); each CLI lane (Claude, Grok,
-  Cursor, Antigravity, Copilot, OpenCode) drains one probe at a time, primary first then most overdue, behind a **measured
+  Cursor, Antigravity, Copilot, OpenCode, Muse) drains one probe at a time, primary first then most overdue, behind a **measured
   duty-cycle gate** — timer probes start only while the lane has been busy for at most half of
   the trailing window of twice the chosen interval. Codex's HTTP lane fetches its due accounts
   concurrently and is not gated. User actions (Refresh, Check Now, Try Again, Make Main, setup
@@ -769,7 +776,8 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   (`antigravity-light`/`antigravity-dark`, LobeHub `@lobehub/icons-static-svg` 1.102.0, MIT). The
   every-provider demo is `--demo six-providers` (popover) / the `sixProviders`
   `DemoScreenshotData` and companion demo variant (iOS widget and the Lock Screen demo); it now
-  carries all seven providers, Antigravity included, under the old name.
+  carries all eight providers, Antigravity and Muse included, under the old name. Muse's mark is
+  monochrome too (`muse-light`/`muse-dark`, the same LobeHub package and version).
   `five-providers`/`fiveProviders` keep Claude, Codex, Grok, Cursor and Copilot, and `multi-4`/`fourProviders` Claude, Codex, Grok and Cursor. `multi-5`
   means five accounts, not five providers.
 - Copilot reads the official CLI's own output and never sends a prompt (Nov 2026).
@@ -965,8 +973,8 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
     (`AppComposition.usesInertAntigravity`).
   - Seven providers: Settings pill wells wrap four over three above six cards (six or fewer keep
     one row, so every user sees the wrap because Antigravity is always registered),
-    `HalftonePillRow` draws up to seven pills, and the companion flush bound is the provider count
-    plus two.
+    `HalftonePillRow` draws up to seven pills (eight since Muse), and the companion flush bound is
+    the provider count plus two.
   Antigravity registers between Cursor and Copilot, so its card sits directly above Copilot
   and OpenCode stays last; the append-only stored enums (`UsageSurface`,
   `LockScreenProviderChoice`, `PlanStatus` raw values) keep it appended at the end.
@@ -978,6 +986,50 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   - No plan label: `agy` reports no plan or tier name, and an AI-credits balance is not a plan.
   - No default-login identity (see the table above).
   - A sign-out shows once per user request rather than being re-checked on every poll.
+- **Muse reads the official Muse Code CLI's no-turn `muse usage --json` and nothing else (Dec
+  2026).** `MuseCLIUsageSource` runs it from `MuseCLI.defaultWorkingDirectory` and parses its one
+  JSON object. Headroom never runs `muse exec`, a prompt, `serve` or the MSP host, never calls
+  Meta itself and never reads Muse's credential file. `MuseCommand` (`--version`, `usage --json`)
+  is a closed set; keep it closed. Rules that are load-bearing:
+  - Every spawn removes `META_API_KEY`, `XDG_CONFIG_HOME` and every inherited `MUSE_*`, then sets
+    `MUSE_NO_AUTO_UPDATE=1`, `MUSE_LOGIN=0` and the login PATH (`MuseCLI.environment`): a key
+    answers for pay-as-you-go instead of the account, the launcher self-updates hourly, and on an
+    auth denial it can open a browser login. The sign-in script clears the same variables but
+    never sets `MUSE_LOGIN=0`. stdin is `/dev/null`, the deadline 50 s (a token refresh inside
+    the launcher must not be killed mid-write), stdout capped at 64 KB.
+  - The floor is 1.4.28, the oldest version whose JSON was observed; below it the read is refused
+    before `usage` runs ("Muse usage needs Muse Code 1.4.28 or newer"). Every read asks, because
+    the launcher picks its binary from its own version file.
+  - Classify from exit status and JSON `reason`; the one stderr match is the pinned signed-out
+    line (exit 1, empty stdout). `no_allowance`, `api_key` and unknown reasons are transient until
+    seen live; an unknown `schemaVersion` is `.decode` with ordinary backoff.
+  - `server_sent_no_usage` is a `.live` snapshot with both rows `.unavailable` ("No reading
+    yet"), so setup completes and the lane counts a success. It is not "unused": it was seen
+    while the subscription was exhausted. Never show it as 0%.
+  - Continuity has one Muse-only branch, the first statement of
+    `UsageContinuityPolicy.mergedSnapshot`: an empty reply keeps the prior's still-valid windows
+    stale (prior `capturedAt`, so "Last read" never advances) and fills every missing role from
+    the fresh unavailable rows; a permanent fresh reason keeps nothing; while the account's setup
+    handoff awaits its final refresh the fresh snapshot always wins. Fresh unavailable rows reuse
+    the prior same-role `since` and kind so the phone fingerprint does not churn. Don't make this
+    generic: OpenCode's no-Go reply and Copilot's mid-month rows are live-all-unavailable too.
+  - A populated `window` is the 5-hour window when `windowDurationMins` is missing (the live
+    1.5.0 reply) or 300, otherwise `.other("Session")`; over 100% is kept; live windows carry no
+    per-window `observedAt`. The CLI's exported wire schema does not match what `usage --json`
+    prints, so pin the parser to captures. A non-zero reading is unseen live (BUGS.md).
+  - Sign-in is `muse login` in Terminal, exit-signalled with the 5-minute timeout. Sign Out & Set
+    Up Again runs `muse logout` then `muse login` behind `BuiltInSignInConfirmation`; a plain
+    Sign In asks nothing. Demos, harnesses and the XCTest host never start `muse`
+    (`AppComposition.usesInertMuse`).
+  Muse registers last, after OpenCode, and is off by default. It reaches the phone, widgets, the
+  Lock Screen provider choice and Siri like the others; eight cards wrap four over four in the
+  Settings pill wells, and `HalftonePillRow` draws eight 4.5 pt pills. The fixtures are live
+  except the synthetic populated one. Re-diagnose with `--probe-muse`; see
+  `docs/solutions/muse-cli-usage-feasibility.md`. Parity exceptions:
+  - Single account (see Multi-account).
+  - No API spend entry: `META_API_KEY` billing is a different allowance.
+  - No plan label: the reply's `tier` is an id, not a name.
+  - No default-login identity (see the table above).
 - **The menu bar sloshes and prints its first live reading (Oct 2026).** A pill's liquid surface travels
   while its provider's main account is being probed, timer polls included
   (`UsageStore.menuBarUpdatingProviders` → `MenuBarSlosh` → `VesselGlyph` wave frames). The

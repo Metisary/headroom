@@ -784,11 +784,11 @@ enum AccountsSettingsInteractions {
         return builtInRowActions(for: builtIn, in: store)
     }
 
-    /// The "Sign out and set up again?" message. For the built-in OpenCode account it is
-    /// also the D7 warning, so a reset from Settings asks once, not twice.
+    /// The "Sign out and set up again?" message. For the built-in OpenCode and Muse accounts it
+    /// is also the D7 warning, so a reset from Settings asks once, not twice.
     static func resetDialogMessage(for account: ProviderAccount, providerDisplayName: String) -> String {
-        if account.providerID == .opencode {
-            return BuiltInSignInConfirmation.message(for: .reset)
+        if account.providerID == .opencode || account.providerID == .muse {
+            return BuiltInSignInConfirmation.message(for: .reset, providerID: account.providerID)
         }
         return "Signing in again switches the \(providerDisplayName) default login across this Mac, including Terminal sessions. If you only want Headroom to show another login, add it as a separate account and use Make Main."
     }

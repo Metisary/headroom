@@ -142,6 +142,28 @@ public enum DemoFixture {
         )
     }
 
+    /// Muse plan step 7: a populated `muse usage --json` reading, shaped the way `MuseProvider`
+    /// builds it: the 5-hour session, then the weekly window, no plan label.
+    public static var museSnapshot: UsageSnapshot {
+        UsageSnapshot(
+            providerID: .muse,
+            windows: [
+                UsageWindow(kind: .fiveHour, utilization: 42, resetsAt: soon(hours: 2, minutes: 40), resetLabel: "Resets 1:40pm"),
+                UsageWindow(kind: .weekly, utilization: 61, resetsAt: soon(days: 3, hours: 5), resetLabel: "Resets in 3d 5h"),
+            ],
+            planLabel: nil,
+            capturedAt: Date().addingTimeInterval(-135),
+            freshness: .live
+        )
+    }
+
+    /// Muse plan step 7: signed in, and the server sent no usage for this subscription
+    /// (`server_sent_no_usage`). Exactly what `MuseProvider` returns: live, with both rows
+    /// unavailable, so each keeps its label and prints no number.
+    public static var museNoReadingSnapshot: UsageSnapshot {
+        MuseProvider.noReading(at: Date().addingTimeInterval(-135))
+    }
+
     /// A signed-in Copilot account with no usage reading yet: live, with one unavailable
     /// row, exactly what `CopilotProvider` returns before the first quota snapshot. The row
     /// keeps its label and must never print a number (0 used would read as 100 left).
@@ -557,6 +579,9 @@ extension DemoFixture {
         /// OpenCode plan U9 (KTD7): a Console sign-in whose workspace has no Go plan, beside a
         /// live Claude account. The card shows the sentence and See Go Plans, with no meter.
         case opencodeNoGo = "opencode-no-go"
+        /// Muse plan step 7: a signed-in Muse account whose server sent no usage, beside a live
+        /// Claude account. Both Muse rows show their labels and no number.
+        case museNoReading = "muse-no-reading"
         /// OpenCode plan U9 (KTD3, KTD21): an installed OpenCode older than 2.2, beside a live
         /// Claude account: "Go usage needs OpenCode 2.2 or newer" with About OpenCode 2.
         case opencodeUpdate = "opencode-update"
@@ -584,7 +609,7 @@ extension DemoFixture {
     /// Canonical demo provider order, mirroring `AppComposition`'s subscription registry.
     /// Parity checks derive their expected provider list from this instead of hardcoding a
     /// Claude/Codex literal (KTD9 switch-site inventory).
-    public static let registeredProviderOrder: [ProviderID] = [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode]
+    public static let registeredProviderOrder: [ProviderID] = [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode, .muse]
 
     /// One scenario resolved to its accounts + one fixture provider per account.
     public struct MultiAccountFixture: Sendable {
@@ -866,6 +891,12 @@ extension DemoFixture {
                 builtInProviderPair(provider: .antigravity, snapshot: antigravityColabSnapshot()),
                 builtInProviderPair(provider: .copilot, snapshot: copilotSnapshot),
                 builtInProviderPair(provider: .opencode, snapshot: opencodeSnapshot),
+                builtInProviderPair(provider: .muse, snapshot: museSnapshot),
+            ]
+        case .museNoReading:
+            pairs = [
+                demoAccount(provider: .claude, id: "personal", label: "Personal", plan: "Max", fiveHour: 28, weekly: 62, builtIn: true),
+                builtInProviderPair(provider: .muse, snapshot: museNoReadingSnapshot),
             ]
         case .opencodeNoGo:
             pairs = [
@@ -1216,7 +1247,7 @@ public struct DemoUsageProvider: UsageProvider {
     /// `accountCapacity` to 1. `--demo multi-4` was rendering it as "1 of 5" with an
     /// "Add Account…" button. Copilot is single-account for the same reason.
     public var accountCapacity: Int {
-        id == .cursor || id == .copilot ? 1 : AccountRegistry.testedEnvelope
+        id == .cursor || id == .copilot || id == .muse ? 1 : AccountRegistry.testedEnvelope
     }
 
     public init(

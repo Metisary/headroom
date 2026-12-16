@@ -84,10 +84,10 @@ struct CLIVersionReaderTests {
                 return path.hasSuffix("cursor") ? nil : "\(path.split(separator: "/").last!) 1.2.3"
             }
         )
-        #expect(versions.map(\.providerID) == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode])
+        #expect(versions.map(\.providerID) == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode, .muse])
         #expect(versions.map(\.version) == [
             .version("1.2.3"), .version("1.2.3"), .notInstalled, .unknown, .version("1.2.3"), .version("1.2.3"),
-            .version("1.2.3"),
+            .version("1.2.3"), .version("1.2.3"),
         ])
     }
 
@@ -124,6 +124,18 @@ struct CLIVersionReaderTests {
         "XDG_CACHE_HOME": "/custom/cache",
         "XDG_STATE_HOME": "/custom/state",
     ]
+
+    /// Muse plan: the feedback window's `muse --version` gets the read's environment, so no
+    /// inherited `META_API_KEY` or `MUSE_*` variable reaches it, from the probe folder.
+    @Test func museVersionRunsWithTheReadEnvironmentInTheProbeFolder() {
+        let inherited = ["PATH": "/usr/bin", "HOME": "/Users/test", "META_API_KEY": "x", "MUSE_AUTH_PATH": "/elsewhere"]
+        let launch = CLIVersionReader.launch(for: .muse, loginPath: "/login/bin", inherited: inherited)
+        #expect(launch.environment == MuseCLI.environment(inherited: inherited, loginPath: "/login/bin"))
+        #expect(launch.environment["META_API_KEY"] == nil)
+        #expect(launch.environment["MUSE_AUTH_PATH"] == nil)
+        #expect(launch.workingDirectory == MuseCLI.defaultWorkingDirectory.path)
+        #expect(launch.readsNullStdin)
+    }
 
     /// The feedback window's OpenCode `--version` follows the rule every other OpenCode spawn
     /// does (KTD2, KTD10), so no inherited variable can point it at another home.
@@ -169,7 +181,7 @@ struct CLIVersionReaderTests {
     /// Every other provider's read is unchanged: the inherited environment with the login PATH,
     /// from the home folder.
     @Test func otherProvidersKeepTheInheritedEnvironment() {
-        for providerID in CLIVersionReader.providers where providerID != .opencode {
+        for providerID in CLIVersionReader.providers where providerID != .opencode && providerID != .muse {
             let launch = CLIVersionReader.launch(for: providerID, loginPath: "/login/bin", inherited: Self.inherited)
             #expect(launch.environment == Self.inherited.merging(["PATH": "/login/bin"]) { $1 }, "\(providerID.raw)")
             #expect(launch.workingDirectory == NSHomeDirectory())

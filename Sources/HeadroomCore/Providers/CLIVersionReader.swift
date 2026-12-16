@@ -10,7 +10,7 @@ public enum CLIVersionReader {
     public typealias Run = @Sendable (_ providerID: ProviderID, _ executablePath: String, _ loginPath: String) -> String?
 
     /// The order the diagnostics block lists CLIs in.
-    public static let providers: [ProviderID] = [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode]
+    public static let providers: [ProviderID] = [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode, .muse]
 
     public static func versions(
         resolve: @escaping Resolve = defaultResolve,
@@ -43,6 +43,7 @@ public enum CLIVersionReader {
         case .copilot: CopilotCLI.resolveExecutable()
         case .opencode: OpenCodeCLI.resolveExecutable()
         case .antigravity: AntigravityCLI.resolveExecutable()
+        case .muse: MuseCLI.resolveExecutable()
         default: nil
         }
     }
@@ -75,6 +76,15 @@ public enum CLIVersionReader {
             return Launch(
                 environment: OpenCodeCLI.environment(inherited: inherited, home: .builtIn, loginPath: loginPath),
                 workingDirectory: OpenCodeCLI.defaultWorkingDirectory.path,
+                readsNullStdin: true
+            )
+        }
+        // Muse's version print gets its reads' environment, so `META_API_KEY` and `MUSE_*`
+        // never reach it and the launcher does not self-update.
+        if providerID == .muse {
+            return Launch(
+                environment: MuseCLI.environment(inherited: inherited, loginPath: loginPath),
+                workingDirectory: MuseCLI.defaultWorkingDirectory.path,
                 readsNullStdin: true
             )
         }

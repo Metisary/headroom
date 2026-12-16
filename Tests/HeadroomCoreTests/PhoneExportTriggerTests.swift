@@ -531,6 +531,32 @@ struct PhoneExportTriggerTests {
         #expect(phone.last?.providerOrder == ["claude"])
     }
 
+    /// Muse plan: the Muse switch exports at once, and a "no usage reported" reading reaches
+    /// the phone as two rows with no number.
+    @Test func theMuseSwitchExportsAndANoUsageReadingReachesThePhoneWithoutANumber() async throws {
+        let preferences = Preferences(defaults: freshDefaults())
+        preferences.syncToIPhoneEnabled = true
+        let phone = SpyPhoneSync()
+        let store = UsageStore(
+            providers: [
+                DemoUsageProvider(id: .claude, displayName: "Claude", snapshot: live(.claude, used: 20)),
+                DemoUsageProvider(id: .muse, displayName: "Muse", snapshot: MuseProvider.noReading(at: Date())),
+            ],
+            preferences: preferences, phoneSyncExporter: phone)
+        var count = phone.captures.count
+        store.setSurfaceEnabled(true, for: .museSubscription)
+        #expect(phone.captures.count == count + 1)
+        await store.refreshAll()
+        let muse = try #require(phone.last?.providers.first { $0.providerID == "muse" })
+        #expect(muse.mainAccount?.windows.map(\.freshness) == [.unavailable, .unavailable])
+        #expect(phone.last?.providerOrder == ["claude", "muse"])
+
+        count = phone.captures.count
+        store.setSurfaceEnabled(false, for: .museSubscription)
+        #expect(phone.captures.count == count + 1)
+        #expect(phone.last?.providerOrder == ["claude"])
+    }
+
     @Test func syncOffCapturesNoAccountContent() async throws {
         let (f, _) = fixture()
         await f.store.refreshAll()

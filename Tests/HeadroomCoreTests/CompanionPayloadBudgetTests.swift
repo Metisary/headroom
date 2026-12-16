@@ -116,6 +116,15 @@ struct CompanionPayloadBudgetTests {
                         row(.other, "Gemini 5h", 0), row(.other, "Gemini weekly", 1),
                         row(.other, "Other weekly", 2), row(.other, "Other 5h", 3),
                     ])))
+        // Muse is single-account: a session and a weekly window, no plan name, no spend row.
+        payloads.append(
+            try CompanionProviderPayload(
+                sourceID: F.macA, providerID: "muse", payloadGeneration: 4_000_000_007,
+                mode: .subscription,
+                mainAccount: try CompanionAccountSummary(
+                    id: "primary", title: title?("muse", 0) ?? "Muse",
+                    capturedAt: F.date(),
+                    windows: [row(.fiveHour, nil, 0), row(.weekly, nil, 1)])))
         return payloads
     }
 
@@ -157,7 +166,7 @@ struct CompanionPayloadBudgetTests {
                 try CompanionActiveManifest(
                     sourceID: F.macA, generation: 4_000_000_123, generatedAt: F.date(),
                     macAppVersion: "1.5 (40)",
-                    providerOrder: ["claude", "codex", "grok", "cursor", "antigravity", "copilot", "opencode"],
+                    providerOrder: ["claude", "codex", "grok", "cursor", "antigravity", "copilot", "opencode", "muse"],
                     providers: entries, spendOrder: ["claude", "codex", "grok", "cursor"],
                     chosenIntervalSeconds: 300,
                     display: CompanionDisplayBlock(
@@ -173,7 +182,7 @@ struct CompanionPayloadBudgetTests {
     /// V9 and the KTD7 stop condition: at the envelope every account reaches the phone.
     @Test func multiTwentyWithSparkRowsFitsWithoutCappingAnyAccount() throws {
         let payloads = try Self.envelopeFixture()
-        #expect(payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1])
+        #expect(payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1, 1])
         let protocolValues = try Self.protocolValues(devices: 5)
         var levels: [Int: CompanionBudgetMeasurement] = [:]
         for level in 0...1 {
@@ -181,7 +190,7 @@ struct CompanionPayloadBudgetTests {
                 payloads: payloads, protocolValues: protocolValues, minimumLevel: level,
                 manifest: Self.manifest)
             levels[fit.ladderLevel] = fit.measurement
-            #expect(fit.payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1])
+            #expect(fit.payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1, 1])
             #expect(fit.payloads.allSatisfy { $0.omittedAccountCount == 0 })
             for (key, bytes) in fit.measurement.valueBytes.sorted(by: { $0.key < $1.key }) {
                 print("U4-BUDGET level=\(fit.ladderLevel) key=\(key) bytes=\(bytes)")
@@ -207,7 +216,7 @@ struct CompanionPayloadBudgetTests {
             "alexandra.rivera-\(provider)\(index + 1)@northwind-research.example.com"
         }
         let payloads = try Self.envelopeFixture(title: email)
-        #expect(payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1])
+        #expect(payloads.map(\.allAccounts.count) == [20, 20, 20, 1, 1, 20, 1, 1])
         #expect(payloads[0].allAccounts.allSatisfy { $0.title.count >= 50 })
         let fit = try CompanionPayloadBudget.fit(
             payloads: payloads, protocolValues: try Self.protocolValues(devices: 5), manifest: Self.manifest)
@@ -256,7 +265,7 @@ struct CompanionPayloadBudgetTests {
                 accounts: base.accounts + (0..<20).map { try remembered(base.providerID, $0) },
                 apiSpend: base.apiSpend)
         }
-        #expect(payloads.map(\.allAccounts.count) == [40, 40, 20, 1, 1, 20, 1])
+        #expect(payloads.map(\.allAccounts.count) == [40, 40, 20, 1, 1, 20, 1, 1])
         let protocolValues = try Self.protocolValues(devices: 5)
 
         let fit = try CompanionPayloadBudget.fit(

@@ -676,6 +676,7 @@ enum PopoverRenderHarness {
             preferences.setSurfaceEnabled(true, for: .copilotSubscription)
             preferences.setSurfaceEnabled(true, for: .opencodeSubscription)
             preferences.setSurfaceEnabled(true, for: .antigravitySubscription)
+            preferences.setSurfaceEnabled(true, for: .museSubscription)
             if let menuBarPercentages {
                 preferences.showMenuBarPercentage = menuBarPercentages
                 preferences.menuBarFillSource = .providers(Set(DemoFixture.registeredProviderOrder))
@@ -765,6 +766,7 @@ enum PopoverRenderHarness {
                     DemoUsageProvider(id: .antigravity, displayName: "Antigravity", snapshot: snapshot(.antigravity, DemoFixture.antigravitySnapshot)),
                     DemoUsageProvider(id: .copilot, displayName: "Copilot", snapshot: snapshot(.copilot, DemoFixture.copilotSnapshot)),
                     DemoUsageProvider(id: .opencode, displayName: "OpenCode", snapshot: snapshot(.opencode, DemoFixture.opencodeSnapshot)),
+                    DemoUsageProvider(id: .muse, displayName: "Muse", snapshot: snapshot(.muse, DemoFixture.museSnapshot)),
                 ] : []),
                 apiSpendProviders: [
                     DemoSpendProvider(id: .claude, displayName: "Anthropic API", snapshot: DemoFixture.anthropicSpend),

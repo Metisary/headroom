@@ -22,7 +22,7 @@ struct BrandMarkInkTests {
     private static let markFiles = [
         "claude-color", "codex-color", "cursor-dark", "cursor-light", "grok-dark", "grok-light",
         "copilot-dark", "copilot-light", "opencode-dark", "opencode-light",
-        "antigravity-dark", "antigravity-light",
+        "antigravity-dark", "antigravity-light", "muse-dark", "muse-light",
     ]
 
     /// The ink box as a fraction of the drawn image, plus the image's own aspect. Drawn into
@@ -83,7 +83,7 @@ struct BrandMarkInkTests {
     /// so their trimmed boxes must be identical — otherwise the mark would jump sideways
     /// when the appearance changes.
     @Test(arguments: [("grok-light", "grok-dark"), ("cursor-light", "cursor-dark"), ("copilot-light", "copilot-dark"),
-        ("opencode-light", "opencode-dark"), ("antigravity-light", "antigravity-dark")])
+        ("opencode-light", "opencode-dark"), ("antigravity-light", "antigravity-dark"), ("muse-light", "muse-dark")])
     func lightAndDarkPairsTrimToTheSameBox(_ pair: (String, String)) throws {
         let light = try Self.inkBox(of: pair.0)
         let dark = try Self.inkBox(of: pair.1)
@@ -107,6 +107,8 @@ struct BrandMarkInkTests {
         (ProviderID.opencode.raw, "opencode-dark"),
         (ProviderID.antigravity.raw, "antigravity-light"),
         (ProviderID.antigravity.raw, "antigravity-dark"),
+        (ProviderID.muse.raw, "muse-light"),
+        (ProviderID.muse.raw, "muse-dark"),
     ])
     func coreInkAspectMatchesTheShippedArtwork(_ pair: (String, String)) throws {
         let measured = try Self.inkBox(of: pair.1).aspect
@@ -119,7 +121,7 @@ struct BrandMarkInkTests {
 @MainActor
 @Suite(.sharedAppState)
 struct MenuBarMarkRenderTests {
-    static let providers: [ProviderID] = [.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity]
+    static let providers: [ProviderID] = [.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity, .muse]
 
     static func meter(_ provider: ProviderID?, text: String = "72%", fill: Double = 0.72,
                       severity: UsageSeverity = .healthy, attention: Bool = false,

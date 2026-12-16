@@ -42,6 +42,7 @@ func neverSignedInOutcome(for providerID: ProviderID) -> ProviderSetupOutcome? {
     case .copilot: .copilotSignedOut
     case .opencode: .opencodeSignedOut
     case .antigravity: .antigravitySignedOut
+    case .muse: .museSignedOut
     default: nil
     }
 }

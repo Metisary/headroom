@@ -711,4 +711,62 @@ struct CompanionSnapshotResolverTests {
         }
         #expect(decoded.lastLanded?.providerID == "antigravity")
     }
+
+    // MARK: A phone build that predates Muse
+
+    /// The known-provider list of the phone build shipped before Muse.
+    static let preMuseKnownProviderIDs = ["claude", "codex", "grok", "cursor", "antigravity", "copilot", "opencode"]
+
+    /// Muse plan step 8: a v4 publish WITH Muse, read by a phone build whose provider list
+    /// omits it, shows every other provider in full with no notice, counts the manifest
+    /// assembled and drops a Muse "last landed" leaf rather than the receipt. The paired
+    /// build reads the same publish in full.
+    @Test func aBuildThatPredatesMuseSkipsItsKeyWithoutError() throws {
+        let claude = F.bytes(F.payload(generation: 4))
+        let opencode = F.bytes(F.payload("opencode", generation: 6))
+        let muse = F.bytes(F.payload(
+            "muse", generation: 7,
+            main: F.account(windows: [
+                F.window(.fiveHour, remaining: 58, utilization: 42),
+                F.window(.weekly, remaining: 39, utilization: 61),
+            ])))
+        let manifest = F.manifest(
+            generation: 9, order: ["claude", "opencode", "muse"],
+            entries: [
+                "claude": F.entry(claude, generation: 4),
+                "opencode": F.entry(opencode, generation: 6),
+                "muse": F.entry(muse, generation: 7),
+            ],
+            selection: ["muse", "opencode", "claude"])
+        let keys = ["claude": claude, "opencode": opencode, "muse": muse]
+        let receipt = try CompanionReceipt(
+            sourceID: F.macA, state: .running, requestIDs: [UUID().uuidString], startedAt: F.date(-5),
+            total: 3, completed: 1,
+            lastLanded: CompanionLastLanded(providerID: "muse", accountID: "primary", live: true))
+        let receiptBytes = F.bytes(receipt)
+
+        try CompanionSyncKeys.$readerKnownProviderIDs.withValue(Self.preMuseKnownProviderIDs) {
+            #expect(!CompanionSyncKeys.isKnownProvider("muse"))
+            let resolution = resolve(manifest: manifest, keys: keys)
+            let content = try content(resolution)
+            #expect(content.origin == .v4 && content.notice == nil)
+            #expect(content.providers.map(\.id) == ["claude", "opencode"])
+            #expect(content.widgetProviderSelection == ["opencode", "claude"])
+            #expect(content.assembledGeneration == 9)
+            #expect(resolution.cache.providers["muse"] == nil)
+            #expect(resolution.snapshot.primaryProjection()?.providers.map(\.id) == ["claude", "opencode"])
+            guard case .value(let decoded) = CompanionSyncCodec.decodeReceipt(receiptBytes) else {
+                Issue.record("the receipt must still decode"); return
+            }
+            #expect(decoded.lastLanded == nil && decoded.completed == 1)
+        }
+
+        let paired = try content(resolve(manifest: manifest, keys: keys))
+        #expect(paired.providers.map(\.id) == ["claude", "opencode", "muse"])
+        #expect(paired.providers.last?.mainAccount?.windows.map(\.summary.roundedPercentRemaining) == [58, 39])
+        guard case .value(let decoded) = CompanionSyncCodec.decodeReceipt(receiptBytes) else {
+            Issue.record("the receipt must decode"); return
+        }
+        #expect(decoded.lastLanded?.providerID == "muse")
+    }
 }

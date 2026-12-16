@@ -15,7 +15,7 @@ how they read and sync usage data, and what this website measures.
   no advertising, and no third-party SDKs. We never see your usage, your identity,
   or your device.
 - **Usage data is read locally, on your Mac.** For each supported tool (Claude, Codex,
-  Cursor, Grok, GitHub Copilot, OpenCode, and Antigravity), the Mac app reads usage locally, either by driving the tool's
+  Cursor, Grok, GitHub Copilot, OpenCode, Antigravity, and Muse), the Mac app reads usage locally, either by driving the tool's
   official command-line tool or by reading its local sign-in file, then queries that
   tool's provider with your own credentials. Requests go directly from your Mac to the
   provider. They never pass through us.
@@ -46,6 +46,11 @@ how they read and sync usage data, and what this website measures.
   include your account email. These are the CLI’s processes and files; Headroom does not read
   those logs. If signed out, Headroom keeps the CLI from opening a Google sign-in page, stops
   the check, and checks again only when you ask (Refresh, Try Again or a sign-in through Headroom).
+- Muse usage comes from Meta's Muse Code command-line tool's own allowance read. If you turn
+  Muse on, Headroom runs that official tool (`muse usage --json`) on your Mac, which uses no
+  model and spends no allowance; the tool makes the request to Meta with your own sign-in.
+  Headroom reads no Muse credential and keeps nothing from that output except the allowance
+  meters and their reset times, which reach your iPhone only if iPhone sync is on.
 - Colab GPU balance is optional and off by default. If you turn on "Show Colab GPU balance",
   Headroom runs Google's official Colab command-line tool (`colab usage`) on your Mac after each
   Antigravity check; the tool makes the request to Google with your own Colab sign-in. Headroom

@@ -1602,6 +1602,30 @@ import Testing
         #expect(SetupWaitingPolicy.restored(providerID: .copilot, purpose: .setup) == .retryLadder)
     }
 
+    /// Muse plan step 4: `muse login` and the reset's logout-then-login both end on the
+    /// wrapper's exit, with the five-minute timeout, staged and after a relaunch.
+    @Test func museSetupAndResetAreExitSignalledWhenStagedAndRestored() {
+        for purpose in [SetupHandoffPurpose.setup, .reset] {
+            #expect(SetupWaitingPolicy.staged(providerID: .muse, purpose: purpose, claudeScriptKind: nil)
+                == .exitSignalled)
+            #expect(SetupWaitingPolicy.restored(providerID: .muse, purpose: purpose) == .exitSignalled)
+        }
+    }
+
+    /// Terminal exited and `muse usage --json` still reads signed out.
+    @Test func museStillSignedOutAfterExitIsClosedBeforeSignIn() async {
+        let harness = SetupCoordinatorHarness()
+        let coordinator = harness.makeCoordinator()
+        let account = ProviderAccount.builtIn(for: .muse)
+
+        coordinator.begin(for: account)
+        await settleTasks()
+        coordinator.handoffDidEnd(account.key, completion: .succeeded)
+        coordinator.receive(.stale(for: .muse, reason: .providerSetup(.museSignedOut)), for: account.key)
+
+        #expect(coordinator.state(for: account.key) == .failed(.closedBeforeSignIn))
+    }
+
     /// A device login in the browser can take minutes. Nothing but the five-minute timeout
     /// is armed, so a three-minute sign-in sees no check, no ladder and no failure.
     @Test(arguments: [SetupHandoffPurpose.setup, .reset])

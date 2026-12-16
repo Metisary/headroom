@@ -431,10 +431,22 @@ public enum DemoScreenshotData {
             ],
             renewalDate: nil
         )
+        // Mirrors `DemoFixture.museSnapshot`.
+        let muse = WidgetProviderSummary(
+            id: ProviderID.muse.raw,
+            displayName: "Muse",
+            planLabel: nil,
+            freshness: .live,
+            windows: [
+                window(.fiveHour, label: "5h", percent: 58, reset: "Resets 1:40pm", severity: .healthy),
+                window(.weekly, label: "Weekly", percent: 39, reset: "Resets in 3d 5h", severity: .low),
+            ],
+            renewalDate: nil
+        )
         return WidgetSnapshotEnvelope(
             generatedAt: five.generatedAt,
             status: five.status,
-            providers: five.providers.flatMap { $0.id == ProviderID.copilot.raw ? [antigravity, $0] : [$0] } + [opencode],
+            providers: five.providers.flatMap { $0.id == ProviderID.copilot.raw ? [antigravity, $0] : [$0] } + [opencode, muse],
             apiSpendProviders: five.apiSpendProviders
         )
     }
@@ -657,7 +669,7 @@ public enum DemoScreenshotData {
         }
         switch name {
         case "full", "empty":
-            return envelope(["claude", "codex", "grok", "cursor", "antigravity", "copilot", "opencode"].map { id in
+            return envelope(["claude", "codex", "grok", "cursor", "antigravity", "copilot", "opencode", "muse"].map { id in
                 WidgetProviderSummary(id: id, displayName: ProviderID(id).displayName, planLabel: nil,
                     freshness: .live, windows: [WidgetWindowSummary(kind: .weekly, label: "Weekly",
                         percentRemaining: name == "full" ? 100 : 0,

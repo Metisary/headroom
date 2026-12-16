@@ -13,6 +13,8 @@ public struct ProviderID: Hashable, Sendable, Codable, CustomStringConvertible {
     public static let opencode = ProviderID("opencode")
     /// The raw value is stored and synced, so it never changes.
     public static let antigravity = ProviderID("antigravity")
+    /// Meta's Muse Code CLI. The raw value is stored and synced, so it never changes.
+    public static let muse = ProviderID("muse")
 
     /// Human-facing provider name. Registry-backed so display strings never reach for a
     /// Claude-or-Codex ternary (KTD9 switch-site inventory). An unknown id falls back to a
@@ -26,6 +28,7 @@ public struct ProviderID: Hashable, Sendable, Codable, CustomStringConvertible {
         case .copilot: "Copilot"
         case .opencode: "OpenCode"
         case .antigravity: "Antigravity"
+        case .muse: "Muse"
         default: raw.capitalized
         }
     }

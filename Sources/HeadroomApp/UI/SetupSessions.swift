@@ -454,10 +454,16 @@ enum SetupSessions {
 
     /// D7/AE7 (OpenCode plan): whether this start must wait for the built-in sign-in warning.
     /// Every built-in OpenCode sign-in, Sign In Again and reset asks, every time; nothing is
-    /// remembered. An open handoff never asks: the coordinator answers that start with
-    /// `.blockedByOpenHandoff` and opens nothing.
-    static func needsBuiltInSignInConfirmation(for account: ProviderAccount) -> Bool {
-        account.providerID == .opencode && account.isBuiltIn && !hasActiveHandoff(for: account)
+    /// remembered. Muse asks only before Sign Out & Set Up Again, which runs `muse logout` on
+    /// the CLI's one login (Muse plan step 4). An open handoff never asks: the coordinator
+    /// answers that start with `.blockedByOpenHandoff` and opens nothing.
+    static func needsBuiltInSignInConfirmation(for account: ProviderAccount, purpose: SetupHandoffPurpose) -> Bool {
+        guard account.isBuiltIn, !hasActiveHandoff(for: account) else { return false }
+        switch account.providerID {
+        case .opencode: return true
+        case .muse: return purpose == .reset
+        default: return false
+        }
     }
 
     private static func requestsBuiltInSignInConfirmation(
@@ -465,7 +471,7 @@ enum SetupSessions {
         purpose: SetupHandoffPurpose,
         onRetry: @escaping () -> Void
     ) -> Bool {
-        guard needsBuiltInSignInConfirmation(for: account) else { return false }
+        guard needsBuiltInSignInConfirmation(for: account, purpose: purpose) else { return false }
         BuiltInSignInConfirmation.shared.request(account: account, purpose: purpose, onRetry: onRetry)
         return true
     }
@@ -567,7 +573,7 @@ enum SetupSessions {
             .documentation(URL(string: "https://code.claude.com/docs/en/installation")!)
         case .openClaudeSetup, .connectCodex, .reconnectCodex, .resolveCodexStorage,
              .connectGrok, .reconnectGrok, .connectCursor, .connectCopilot, .connectOpenCode,
-             .connectAntigravity:
+             .connectAntigravity, .connectMuse:
             .setup(.standard)
         case .installCodexCLI:
             .documentation(URL(string: "https://developers.openai.com/codex/cli/")!)
@@ -587,6 +593,8 @@ enum SetupSessions {
             .documentation(URL(string: "https://opencode.ai/go")!)
         case .installAntigravityCLI:
             .documentation(AntigravityCLI.installationURL)
+        case .installMuseCLI:
+            .documentation(MuseCLI.installationURL)
         case .contactSupport:
             .feedbackEmail
         // A startup question is answered in the same interactive launch an approval uses;
@@ -836,6 +844,7 @@ enum SetupSessions {
         case .copilot: "GitHub Copilot"
         case .opencode: "OpenCode"
         case .antigravity: "Antigravity"
+        case .muse: "Muse Code"
         default: account.providerID.raw.capitalized
         }
     }
@@ -1232,6 +1241,18 @@ enum SetupSessions {
                         completionMarker: completionMarker
                     )
                     manualCommand = AntigravityCLI.manualLoginCommand(executablePath: executable, home: home)
+                case .muse:
+                    // Single-account: the handoff signs in the CLI's default login, which the
+                    // read uses. A reset runs `muse logout` first.
+                    guard let executable = MuseCLI.resolveExecutable() else {
+                        return .failure(.executableMissing)
+                    }
+                    script = MuseCLI.loginScript(
+                        executablePath: executable,
+                        purpose: purpose,
+                        completionMarker: completionMarker
+                    )
+                    manualCommand = MuseCLI.manualLoginCommand(executablePath: executable, purpose: purpose)
                 default:
                     return .failure(.stagingFailed)
                 }

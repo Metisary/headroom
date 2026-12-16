@@ -1342,7 +1342,9 @@ public final class UsageStore {
         let next = UsageContinuityPolicy.mergedSnapshot(
             fresh,
             with: prior,
-            at: now()
+            at: now(),
+            awaitingSetupFinalRefresh: key.providerID == .muse
+                && setupCoordinator?.finalVerificationCompletion(for: key) != nil
         )
         recordSignOutEdge(next, for: key)
         // Skip the assignment when nothing changed so an unchanging state (e.g. a

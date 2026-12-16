@@ -102,8 +102,9 @@ final class BuiltInSignInConfirmation {
         purpose == .reset ? "Sign Out & Set Up Again" : "Sign In"
     }
 
-    static func message(for purpose: SetupHandoffPurpose) -> String {
-        purpose == .reset ? SettingsCopy.opencodeBuiltInResetWarning : SettingsCopy.opencodeBuiltInSignInWarning
+    static func message(for purpose: SetupHandoffPurpose, providerID: ProviderID) -> String {
+        if providerID == .muse { return SettingsCopy.museBuiltInResetWarning }
+        return purpose == .reset ? SettingsCopy.opencodeBuiltInResetWarning : SettingsCopy.opencodeBuiltInSignInWarning
     }
 }
 
@@ -134,7 +135,7 @@ struct BuiltInSignInConfirmationModifier: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) { center.cancel(request) }
             } message: { request in
-                Text(BuiltInSignInConfirmation.message(for: request.purpose))
+                Text(BuiltInSignInConfirmation.message(for: request.purpose, providerID: request.account.providerID))
             }
     }
 }

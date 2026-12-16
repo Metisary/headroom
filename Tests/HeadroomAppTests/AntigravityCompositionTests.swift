@@ -14,7 +14,7 @@ struct AntigravityCompositionTests {
         let ids = registry.map(\.id)
         let index = try #require(ids.firstIndex(of: .antigravity))
         #expect(ids[index + 1] == .copilot)
-        #expect(ids == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode])
+        #expect(ids == [.claude, .codex, .grok, .cursor, .antigravity, .copilot, .opencode, .muse])
         let antigravity = try #require(registry.first { $0.id == .antigravity })
         #expect(antigravity.accountCapacity == AccountRegistry.testedEnvelope)
         let workspace = FileManager.default.temporaryDirectory

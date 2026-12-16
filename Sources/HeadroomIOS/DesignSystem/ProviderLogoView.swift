@@ -56,6 +56,7 @@ struct ProviderLogoView: View {
         case ProviderID.copilot.raw: "CopilotBrandIcon"
         case ProviderID.opencode.raw: "OpenCodeBrandIcon"
         case ProviderID.antigravity.raw: "AntigravityBrandIcon"
+        case ProviderID.muse.raw: "MuseBrandIcon"
         default: nil
         }
     }
@@ -69,6 +70,7 @@ struct ProviderLogoView: View {
         case ProviderID.copilot.raw: "person.2"
         case ProviderID.opencode.raw: "rectangle.portrait"
         case ProviderID.antigravity.raw: "chevron.up"
+        case ProviderID.muse.raw: "infinity"
         default: "circle.dashed"
         }
     }

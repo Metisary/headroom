@@ -255,10 +255,10 @@ struct DemoScreenshotDataVariantsTests {
             let plan = account.planName
             // U8's never-signed-in account has no plan to report, Copilot's CLI reports none
             // (Copilot plan parity exception), a Go reading carries none (OpenCode plan
-            // KTD19), and `agy` names no plan (Antigravity has no plan label); every other
-            // account does.
-            let reportsPlan = ![ProviderID.copilot.raw, ProviderID.opencode.raw, ProviderID.antigravity.raw]
-                .contains(providerID)
+            // KTD19), `agy` names no plan (Antigravity has no plan label) and Muse's tier is an
+            // id, not a name (Muse plan step 5); every other account does.
+            let reportsPlan = ![ProviderID.copilot.raw, ProviderID.opencode.raw, ProviderID.antigravity.raw,
+                                ProviderID.muse.raw].contains(providerID)
             if account.attention != .neverOnboarded, reportsPlan { #expect(plan != nil) }
             if providerID == ProviderID.antigravity.raw { #expect(plan == nil) }
             #expect(PlanLabelPresentation.displayName(plan) == plan)
@@ -302,7 +302,7 @@ struct DemoScreenshotDataVariantsTests {
     /// plan name and no spend row.
     @Test func fiveProvidersAddsCopilotsMonthlyPool() throws {
         let content = try content(.fiveProviders)
-        #expect(content.providers.map(\.id) == DemoFixture.registeredProviderOrder.filter { $0 != .opencode && $0 != .antigravity }.map(\.raw))
+        #expect(content.providers.map(\.id) == DemoFixture.registeredProviderOrder.filter { ![.opencode, .antigravity, .muse].contains($0) }.map(\.raw))
         let copilot = try provider("copilot", in: content)
         #expect(copilot.accounts.count == 1)
         #expect(copilot.mainAccount?.planName == nil)
