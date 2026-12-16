@@ -1638,17 +1638,18 @@ pane builds its rows from `APIKeyProvider.allCases`, which has no Cursor entry
 (`Sources/HeadroomApp/UI/SettingsPanes.swift`), so `CursorOnDemandSpendProvider` can't be enabled
 in the real app. Add a key-free row to that pane.
 
-## Muse: live checks still open (2026-12-12)
+## Muse: live checks still open (updated 2026-12-16)
 
 Feasibility record: `docs/solutions/muse-cli-usage-feasibility.md`. Muse Code 1.4.28 was only
-ever seen answering `server_sent_no_usage` (signed in) and the signed-out line.
+ever seen answering `server_sent_no_usage` (signed in) and the signed-out line. 1.5.0 answered
+with numbers on 2026-12-16.
 
-- **The populated shape is unverified (merge gate).** The `allowance` key, both windows, the
-  units of `usedPercent`, `resetsAtMs` and `windowDurationMins` come from the CLI's exported wire
-  schema, and the fixture is synthetic. Capture a real reply from normal Muse use in a new window
-  (after 2026-12-14 00:00 UTC, never a session Headroom starts), add a sanitized `real` fixture,
-  and read twice a few minutes apart with no turn between to see whether `observedAtMs` moves. Add
-  an age guard only if it shows a cached server reply.
+- **A non-zero reading is unseen.** The one live populated reply had 0% used in both windows, so
+  `usedPercent` as 0 to 100 (not 0 to 1) rests on the CLI's exported wire schema. Compare a
+  reading after normal Muse use with what Muse Code itself shows.
+- **The session window's length is not in the reply.** Headroom reads a missing length as five
+  hours because the CLI's wire schema calls the window "5-hour-class". Check that a fresh window
+  resets five hours after it starts.
 - **`no_allowance` is read as transient.** It probably means signed in with no subscription.
   Once a live reply confirms that, map it to `.noActivePlan` with Muse copy in
   `recoveryPresentation` and `syncedPlanName` (they match OpenCode only today).

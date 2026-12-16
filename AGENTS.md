@@ -997,7 +997,7 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
     auth denial it can open a browser login. The sign-in script clears the same variables but
     never sets `MUSE_LOGIN=0`. stdin is `/dev/null`, the deadline 50 s (a token refresh inside
     the launcher must not be killed mid-write), stdout capped at 64 KB.
-  - The floor is 1.4.28, the only version whose JSON was observed; below it the read is refused
+  - The floor is 1.4.28, the oldest version whose JSON was observed; below it the read is refused
     before `usage` runs ("Muse usage needs Muse Code 1.4.28 or newer"). Every read asks, because
     the launcher picks its binary from its own version file.
   - Classify from exit status and JSON `reason`; the one stderr match is the pinned signed-out
@@ -1013,9 +1013,10 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
     handoff awaits its final refresh the fresh snapshot always wins. Fresh unavailable rows reuse
     the prior same-role `since` and kind so the phone fingerprint does not churn. Don't make this
     generic: OpenCode's no-Go reply and Copilot's mid-month rows are live-all-unavailable too.
-  - A populated `window` is the 5-hour window only at `windowDurationMins == 300`, otherwise
-    `.other("Session")`; over 100% is kept; live windows carry no per-window `observedAt`. The
-    populated shape comes from the CLI's wire schema and is unverified live (BUGS.md).
+  - A populated `window` is the 5-hour window when `windowDurationMins` is missing (the live
+    1.5.0 reply) or 300, otherwise `.other("Session")`; over 100% is kept; live windows carry no
+    per-window `observedAt`. The CLI's exported wire schema does not match what `usage --json`
+    prints, so pin the parser to captures. A non-zero reading is unseen live (BUGS.md).
   - Sign-in is `muse login` in Terminal, exit-signalled with the 5-minute timeout. Sign Out & Set
     Up Again runs `muse logout` then `muse login` behind `BuiltInSignInConfirmation`; a plain
     Sign In asks nothing. Demos, harnesses and the XCTest host never start `muse`

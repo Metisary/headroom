@@ -33,7 +33,7 @@ public struct MuseProvider: UsageProvider {
     }
 
     /// Session first, weekly second. A live window carries no `observedAt`, so the footer
-    /// ages from the poll, not from Meta's `observedAtMs`.
+    /// ages from the poll, not from the reply's `asOfMs`.
     private func reading(_ allowance: MuseAllowance, at now: Date) -> UsageSnapshot {
         let sessionKind: WindowKind = allowance.sessionDurationMinutes == 300 ? .fiveHour : .other(Self.sessionLabel)
         let windows = [

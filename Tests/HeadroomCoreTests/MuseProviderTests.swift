@@ -30,7 +30,7 @@ struct MuseProviderTests {
         #expect(snapshot.capturedAt == now)
         #expect(snapshot.windows.map(\.kind) == [.fiveHour, .weekly])
         #expect(snapshot.windows.map(\.utilization) == [42, 130])
-        // Meta's observedAtMs never ages the footer.
+        // The reply's asOfMs never ages the footer.
         #expect(snapshot.windows.allSatisfy { $0.observedAt == nil && $0.freshness == .live })
         #expect(snapshot.planLabel == nil)
     }

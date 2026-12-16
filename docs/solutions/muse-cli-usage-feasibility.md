@@ -32,9 +32,10 @@ Each claim below is marked: (live) was observed with the real CLI on the contrib
 ## Verified build
 
 - Muse Code **1.4.28** (`muse --version` prints `Muse Code 1.4.28 (1.4.28-R10562.1)`) (live).
+  **1.5.0** (`1.5.0-R11039.1`) gave the first populated reply on 2026-12-16 (live).
   `muse` in `~/.local/bin` is a bash launcher that `exec`s `muse-bin-<version>` (source).
-- `usage` arrived in 1.4.13 (source). Headroom's floor is **1.4.28**, the only version whose JSON
-  behaviour was observed (`MuseCLIUsageSource.minimumVersion`). Below it the read is refused
+- `usage` arrived in 1.4.13 (source). Headroom's floor is **1.4.28**, the oldest version whose
+  JSON behaviour was observed (`MuseCLIUsageSource.minimumVersion`). Below it the read is refused
   before `usage` runs and the card reads "Muse usage needs Muse Code 1.4.28 or newer" with
   **Update Muse Code**, as OpenCode does.
 - Every read runs `--version` first; nothing is memoized. The launcher picks its binary from its
@@ -70,7 +71,7 @@ Classified from the exit status, stdout and one pinned stderr line (`MuseUsageCl
 | `reason: no_allowance` (source) | 0/1 | Transient, "will retry"; not read as "no subscription" until seen live |
 | `reason: api_key` (source) | 0/1 | Transient; cannot happen on Headroom's own spawn, which clears `META_API_KEY` |
 | an unknown reason with no allowance | 0/1 | Transient |
-| populated `allowance` (synthetic) | 0 | `.live` with Session and Weekly rows |
+| populated `allowance` (live, 1.5.0) | 0 | `.live` with Session and Weekly rows |
 | unknown `schemaVersion`, undecodable JSON, over the cap | any | `.decode`, ordinary backoff (no sticky stop: the read spends nothing) |
 | timeout, spawn failure, any other exit | — | Transient |
 
@@ -80,23 +81,31 @@ set or unset (live). An empty config home did not fall back to the default login
 
 ### The populated shape
 
-The populated shape is not yet seen live. It comes from the CLI's own exported wire schema
-(`muse schema generate-ts`), type `SubscriptionUsage` (source):
+Captured from 1.5.0 on 2026-12-16 (live, fixture `muse-usage-populated-live`, tier id replaced):
 
 ```
-{ observedAtMs, tier, window { usedPercent, windowDurationMins, resetsAtMs },
+{ asOfMs, source: "mint", tier, window { usedPercent, resetsAtMs },
   weekly { usedPercent, resetsAtMs } }
 ```
 
-It is assumed to be the envelope's `allowance` member; the `muse-usage-populated-synthetic`
-fixture is built that way and labelled synthetic. Mapping (`MuseProvider`):
+It is the envelope's `allowance` member, with `hint` and `reason` null. It differs from the CLI's
+exported wire schema (`muse schema generate-ts`, type `SubscriptionUsage`), which has
+`observedAtMs` instead of `asOfMs` and `source`, and requires `window.windowDurationMins`
+(source). The parser reads both; `muse-usage-populated-synthetic` pins the schema's form. Two
+reads 48 s apart with no turn between moved `asOfMs` by 48 s and left both resets alone (live),
+so a reply is a fresh server reading, not a cached one, and needs no age guard.
 
-- `window` is the 5-hour window only when `windowDurationMins == 300`, otherwise `.other("Session")`.
+Both windows read 0% used in that capture. A non-zero reading has not been seen live (BUGS.md).
+Mapping (`MuseProvider`):
+
+- `window` is the 5-hour window when `windowDurationMins` is missing or 300, otherwise
+  `.other("Session")`. The schema calls it "the provider's 5-hour-class block" (source), and the
+  live reset was 2 h 36 min away.
 - `weekly` is the weekly window. `resetsAtMs` is a genuine scheduled reset.
 - `usedPercent` above 100 is kept as over quota. A window whose reset has passed is unavailable.
 - Live windows carry no per-window `observedAt` (the Copilot precedent): the footer would
-  otherwise age from Meta's `observedAtMs` and read "Updated 2 days ago" on an idle account.
-  `observedAtMs` is decoded for the merge gate only.
+  otherwise age from the reply's own time. `asOfMs` (or `observedAtMs`) is decoded for
+  `--probe-muse` only.
 - `tier` is an id, not a display name, so there is no plan label. A display name exists only in
   the experimental `usage/refresh`, which Headroom does not call.
 
@@ -172,6 +181,4 @@ raw reply. Demos, harnesses and the XCTest host never start `muse`
 
 ## Still open
 
-See BUGS.md "Muse: live checks still open". The merge gate is a live populated capture from
-normal Muse use in a new window (after 2026-12-14 00:00 UTC), confirming the envelope key, both
-windows, resets and whether `observedAtMs` moves between two reads with no turn between.
+See BUGS.md "Muse: live checks still open".

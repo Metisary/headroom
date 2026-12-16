@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import HeadroomCore
 
-// Classification is pinned to captures of Muse Code 1.4.28 (`Fixtures/muse`, labelled live or
-// synthetic in `muse-fixtures.json`). Process tests run a fake `muse` as `/bin/sh <script>`, so
+// Classification is pinned to captures of Muse Code 1.4.28 and 1.5.0 (`Fixtures/muse`, labelled
+// live or synthetic in `muse-fixtures.json`). Process tests run a fake `muse` as `/bin/sh <script>`, so
 // the real client and its credential are never touched.
 
 private enum MuseFixture {
@@ -48,6 +48,16 @@ struct MuseUsageClassifierTests {
         #expect(MuseUsageClassifier.classifyUsage(try MuseFixture.output("usage-signed-out")) == .failed(.signedOut))
     }
 
+    @Test func livePopulatedReplyReadsBothWindows() throws {
+        let capture = MuseUsageClassifier.classifyUsage(try MuseFixture.output("usage-populated-live"))
+        #expect(capture == .allowance(MuseAllowance(
+            session: MuseAllowanceWindow(usedPercent: 0, resetsAt: Date(timeIntervalSince1970: 1_797_402_969)),
+            sessionDurationMinutes: 300,
+            weekly: MuseAllowanceWindow(usedPercent: 0, resetsAt: Date(timeIntervalSince1970: 1_797_811_200)),
+            observedAt: Date(timeIntervalSince1970: 1_797_393_626.025)
+        )))
+    }
+
     @Test func syntheticPopulatedReplyReadsBothWindows() throws {
         let capture = MuseUsageClassifier.classifyUsage(try MuseFixture.output("usage-populated-synthetic"))
         #expect(capture == .allowance(MuseAllowance(
@@ -88,8 +98,6 @@ struct MuseUsageClassifierTests {
             == .failed(.formatChanged(.schemaVersion)))
         let negative = #"{"allowance":{"window":{"usedPercent":-1,"windowDurationMins":300,"resetsAtMs":1},"weekly":{"usedPercent":1,"resetsAtMs":1}},"schemaVersion":1}"#
         #expect(MuseUsageClassifier.classifyUsage(output(exit: 0, negative)) == .failed(.formatChanged(.usageValues)))
-        let noDuration = #"{"allowance":{"window":{"usedPercent":1,"resetsAtMs":1},"weekly":{"usedPercent":1,"resetsAtMs":1}},"schemaVersion":1}"#
-        #expect(MuseUsageClassifier.classifyUsage(output(exit: 0, noDuration)) == .failed(.formatChanged(.usageValues)))
         #expect(MuseCaptureFailure.formatChanged(.usageOutput).failureReason == .decode("Couldn’t read Muse usage response"))
         #expect(!MuseCaptureFailure.formatChanged(.usageOutput).failureReason.isPermanent)
     }
@@ -134,6 +142,19 @@ struct MuseUsageClassifierTests {
         #expect(MuseUsageClassifier.classifyUsage(reply(duration: "1e300", resetsAtMs: "1797224400000")) == .failed(.formatChanged(.usageValues)))
         #expect(MuseUsageClassifier.classifyUsage(reply(duration: "300", resetsAtMs: "1e300")) == .failed(.formatChanged(.usageValues)))
         #expect(MuseUsageClassifier.classifyUsage(reply(duration: "300", resetsAtMs: "-5")) == .failed(.formatChanged(.usageValues)))
+    }
+
+    @Test func onlyAMissingDurationIsTheFiveHourWindow() {
+        func reply(_ duration: String) -> MuseCapture {
+            MuseUsageClassifier.classifyUsage(output(exit: 0, #"{"allowance":{"window":{"usedPercent":7,"# + duration
+                + #""resetsAtMs":1797402969000},"weekly":{"usedPercent":3,"resetsAtMs":1797811200000}},"schemaVersion":1}"#))
+        }
+        func minutes(_ capture: MuseCapture) -> Int? {
+            if case .allowance(let allowance) = capture { allowance.sessionDurationMinutes } else { nil }
+        }
+        #expect(minutes(reply("")) == 300)
+        #expect(minutes(reply(#""windowDurationMins":180,"#)) == 180)
+        #expect(reply(#""windowDurationMins":0,"#) == .failed(.formatChanged(.usageValues)))
     }
 
     @Test func permanentStatesAreExactlyTheSetupOnes() {

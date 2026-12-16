@@ -14,13 +14,14 @@ public struct MuseAllowanceWindow: Sendable, Equatable {
     }
 }
 
-/// The populated `allowance` member, `SubscriptionUsage` in the CLI's exported wire schema.
+/// The populated `allowance` member. The reply is close to `SubscriptionUsage` in the CLI's
+/// exported wire schema, but names its time `asOfMs` and leaves out the session's length.
 /// The tier is an id, not a display name, so it is not decoded.
 public struct MuseAllowance: Sendable, Equatable {
     public let session: MuseAllowanceWindow
     public let sessionDurationMinutes: Int
     public let weekly: MuseAllowanceWindow
-    /// When Meta's server took the reading. Evidence for the merge-gate check only: a live
+    /// When the CLI asked Meta's server for the reading. Printed by `--probe-muse` only: a live
     /// window carries no anchor, so an idle account's old reading never ages the footer.
     public let observedAt: Date?
 
@@ -212,6 +213,8 @@ struct MuseAllowanceDTO: Decodable {
         let resetsAtMs: Double
     }
 
+    /// The live reply's time (1.5.0). `observedAtMs` is the wire schema's name for it.
+    let asOfMs: Double?
     let observedAtMs: Double?
     let window: Window
     let weekly: Window
@@ -220,15 +223,19 @@ struct MuseAllowanceDTO: Decodable {
     /// finite but absurd value: a year of minutes, and resets before the year 2286.
     static let maximumDurationMinutes: Double = 366 * 24 * 60
     static let maximumResetsAtMs: Double = 1e13
+    /// `muse usage --json` prints no session length (1.5.0). The CLI's wire schema calls this
+    /// window "the provider's 5-hour-class block", so a missing length is five hours.
+    static let defaultDurationMinutes: Double = 300
 
     /// Nil when a value the windows need is not finite, is negative or out of bounds, or the
-    /// session window has no positive whole-minute duration.
+    /// session window names a duration that is not a positive whole number of minutes.
     var allowance: MuseAllowance? {
-        guard let duration = window.windowDurationMins, duration.isFinite, duration > 0,
+        let duration = window.windowDurationMins ?? Self.defaultDurationMinutes
+        guard duration.isFinite, duration > 0,
               duration == duration.rounded(), !(duration > Self.maximumDurationMinutes),
               let session = Self.parse(window), let weekly = Self.parse(weekly)
         else { return nil }
-        let observedAt = observedAtMs.flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
+        let observedAt = (asOfMs ?? observedAtMs).flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
         return MuseAllowance(session: session, sessionDurationMinutes: Int(duration), weekly: weekly, observedAt: observedAt)
     }
 
@@ -252,8 +259,8 @@ public actor MuseCLIUsageSource: MuseUsageSource {
     /// the process group is terminated.
     public static let defaultDeadline: TimeInterval = 50
     public static let defaultVersionDeadline: TimeInterval = 10
-    /// The only version whose JSON reply has been observed. `usage` arrived in 1.4.13; the
-    /// versions between are unverified.
+    /// The oldest version whose JSON reply has been observed; 1.5.0 is the other. `usage` arrived
+    /// in 1.4.13; the versions before this one are unverified.
     public static let minimumVersion = MuseVersion(major: 1, minor: 4, patch: 28)
 
     private let resolveExecutable: @Sendable () -> String?
