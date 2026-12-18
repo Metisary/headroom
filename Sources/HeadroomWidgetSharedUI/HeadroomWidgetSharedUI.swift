@@ -21,6 +21,15 @@ public enum HeadroomWidgetStyle {
         }
     }
 
+    /// Keep the original vector silhouettes when home widgets use different colour art.
+    public static func lockScreenAssetName(for id: String) -> String? {
+        switch id {
+        case ProviderID.antigravity.raw: "AntigravityLockScreenMark"
+        case ProviderID.muse.raw: "MuseLockScreenMark"
+        default: assetName(for: id)
+        }
+    }
+
     public static func accent(for id: String) -> Color {
         switch id {
         case ProviderID.claude.raw: return Color(widgetInk: HeadroomBrandColorValues.claude)
@@ -131,6 +140,7 @@ public struct HeadroomWidgetProviderIcon: View {
         if let assetName = HeadroomWidgetStyle.assetName(for: providerID) {
             Image(assetName)
                 .resizable()
+                .interpolation(.high)
                 .widgetAccentedRenderingMode(.desaturated)
                 .scaledToFit()
                 .frame(width: markWidth, height: markHeight)

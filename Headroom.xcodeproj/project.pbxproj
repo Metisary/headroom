@@ -102,6 +102,7 @@
 		197352673E0AB788F7C752A1 /* LockScreenInlineVesselArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79538F403F4CE237DF73606E /* LockScreenInlineVesselArt.swift */; };
 		1A1CB66C5F5CBF3C88C9D3A5 /* WidgetSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF3C1CD6481D8BA530EFCA1 /* WidgetSnapshotModels.swift */; };
 		1B540F4332DC3E721D094854 /* ResetSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A9D9547DEA9C0D68A251AD /* ResetSchedule.swift */; };
+		1C67F3EA22AB836D82BE8E7A /* muse-color.svg in Resources */ = {isa = PBXBuildFile; fileRef = 5F1D96E37C6AE30DCE96B9DA /* muse-color.svg */; };
 		1CC6767039DF2A0E63E12719 /* HeadroomIOSWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8EADBB0798A07C04BBF7F6BC /* HeadroomIOSWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1D76B3AD2941D211482C8290 /* PhoneTitleDisclosureSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 730A19861945BC6153EB27E0 /* PhoneTitleDisclosureSheet.swift */; };
 		1D8E28AD5C5287172DF78340 /* CompactAccountRowRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9501B828B59C64F77A8A184A /* CompactAccountRowRecipe.swift */; };
@@ -223,6 +224,7 @@
 		4579A0E18D4FF01258549B62 /* DirectSyncServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B01BC17EB16E66AF0E2018 /* DirectSyncServer.swift */; };
 		4590C3DC405F2F052A5EE7C8 /* ProviderSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42AEA52BDB76CEB404D7C9A /* ProviderSetup.swift */; };
 		461264D34984B04423E2C1F1 /* ProviderAccountConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD57C46D795C9775A1357F3 /* ProviderAccountConfiguration.swift */; };
+		4636FD49C3589DDEF31A4942 /* antigravity-color.png in Resources */ = {isa = PBXBuildFile; fileRef = 4AE759803B7BECE9B3D4158A /* antigravity-color.png */; };
 		46ACD16B7014BB3BF27A620F /* UsageBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E4D55224D293D0265BE89B /* UsageBarView.swift */; };
 		46C9C3ADD4E42ADF810AA836 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E052D0EBE1013A87240C92E /* Account.swift */; };
 		473DF8BDEEA5301DE5FF5852 /* MeterGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FA110A99259E1A7135EC69 /* MeterGauge.swift */; };
@@ -954,6 +956,7 @@
 		48C63A7205115E3F08BEDE08 /* PopoverRenderHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverRenderHarness.swift; sourceTree = "<group>"; };
 		4AB5C89FE07880018767F616 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		4AE0B3EEE8A3CF524AB5790B /* AccountEmail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountEmail.swift; sourceTree = "<group>"; };
+		4AE759803B7BECE9B3D4158A /* antigravity-color.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "antigravity-color.png"; sourceTree = "<group>"; };
 		4B20A2DCFBBD7D8320DE94F7 /* CheckNowStatusLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckNowStatusLine.swift; sourceTree = "<group>"; };
 		4B371EDE73E7D7D689ADFED6 /* GrokAccountEmailReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrokAccountEmailReader.swift; sourceTree = "<group>"; };
 		4BE9F956D9F249904E8CE412 /* DemoModeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoModeUITests.swift; sourceTree = "<group>"; };
@@ -977,6 +980,7 @@
 		5C15B215ACD18FF444ECDC90 /* OpticalLeadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpticalLeadingTests.swift; sourceTree = "<group>"; };
 		5CE0E57DA490DE713389C83A /* AccountsSettingsWaitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsSettingsWaitTests.swift; sourceTree = "<group>"; };
 		5D7E9C365CC8B08666DEB89F /* CompanionAttentionCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionAttentionCopy.swift; sourceTree = "<group>"; };
+		5F1D96E37C6AE30DCE96B9DA /* muse-color.svg */ = {isa = PBXFileReference; path = "muse-color.svg"; sourceTree = "<group>"; };
 		5FEB25E9FBA89838F5A59960 /* ClaudeAccountEmailReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeAccountEmailReader.swift; sourceTree = "<group>"; };
 		60D87E3D808109BDDEF624C7 /* UsageStoreAccountLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageStoreAccountLifecycle.swift; sourceTree = "<group>"; };
 		61109A4CD2AA6730B095FD79 /* SessionReliabilityRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReliabilityRecord.swift; sourceTree = "<group>"; };
@@ -1746,6 +1750,7 @@
 		B95FC254FAA2172A96AF74F3 /* BrandIcons */ = {
 			isa = PBXGroup;
 			children = (
+				4AE759803B7BECE9B3D4158A /* antigravity-color.png */,
 				5670EB4380E48E652743DB34 /* antigravity-dark.svg */,
 				47942521915E2369C26D3CCD /* antigravity-light.svg */,
 				3D242FD4C2496701C8997F9A /* claude-color.svg */,
@@ -1756,6 +1761,7 @@
 				21DE6A53BF9F70EB068EA592 /* cursor-light.svg */,
 				CDC9199DC7DC96DF143A8480 /* grok-dark.svg */,
 				A8BCF00E1D1AB5149D047DD6 /* grok-light.svg */,
+				5F1D96E37C6AE30DCE96B9DA /* muse-color.svg */,
 				F293B0A87A69ECA392E86A74 /* muse-dark.svg */,
 				6BF2DCAD6634CDA0BDD89FC6 /* muse-light.svg */,
 				643CAAB84FE1664F464691AC /* opencode-dark.svg */,
@@ -2200,6 +2206,7 @@
 			files = (
 				60746FC18E97628B85602E13 /* Assets.xcassets in Resources */,
 				3B642DC39FBAB7604199175E /* SOURCES.md in Resources */,
+				4636FD49C3589DDEF31A4942 /* antigravity-color.png in Resources */,
 				78FA166D38C48FA9A07CDA90 /* antigravity-dark.svg in Resources */,
 				E99EE8C82A72E8E3EE939D3A /* antigravity-light.svg in Resources */,
 				E888F6381D1EF5EEE508FC15 /* claude-color.svg in Resources */,
@@ -2210,6 +2217,7 @@
 				CA1A83C2FCF419EBC2ABECC1 /* cursor-light.svg in Resources */,
 				33F4E619E256E723243ED1B3 /* grok-dark.svg in Resources */,
 				8D777BAB94EF15B0531B099F /* grok-light.svg in Resources */,
+				1C67F3EA22AB836D82BE8E7A /* muse-color.svg in Resources */,
 				4051F0DCD9C444F20459B6CF /* muse-dark.svg in Resources */,
 				172DF3E27ABA097DC32A295C /* muse-light.svg in Resources */,
 				506CBB0E409822DF4C35BF67 /* opencode-dark.svg in Resources */,

@@ -33,6 +33,7 @@ struct ProviderLogoView: View {
             if let assetName {
                 Image(assetName)
                     .resizable()
+                    .interpolation(.high)
                     .scaledToFit()
             } else {
                 Image(systemName: symbolName)

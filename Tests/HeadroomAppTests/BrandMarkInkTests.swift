@@ -5,9 +5,8 @@ import HeadroomCore
 import Testing
 @testable import Headroom
 
-/// OA2: the brand SVGs are trimmed so the path's tight bounding box *is* the viewBox. That
-/// is the fact `HeadroomBrandMark`'s sizing rule stands on — with untrimmed art, "13/15 of
-/// the slot" would size each mark's *margins* differently instead of its ink. These tests
+/// OA2: `HeadroomBrandMark` sizes the ink at 13/15 of the slot, so the artwork
+/// must reach all four edges of the image. These tests
 /// rasterise the shipped artwork exactly the way `ProviderLogoView` draws it and fail if a
 /// mark is ever re-cut with padding, or if a light/dark pair drifts apart so the mark would
 /// shift when the appearance changes.
@@ -19,10 +18,15 @@ struct BrandMarkInkTests {
         .deletingLastPathComponent()   // repo root
         .appendingPathComponent("Sources/HeadroomApp/Resources/BrandIcons")
 
-    private static let markFiles = [
-        "claude-color", "codex-color", "cursor-dark", "cursor-light", "grok-dark", "grok-light",
-        "copilot-dark", "copilot-light", "opencode-dark", "opencode-light",
-        "antigravity-dark", "antigravity-light", "muse-dark", "muse-light",
+    private static let marks: [(ProviderID, String)] = [
+        (.claude, "claude-color.svg"), (.codex, "codex-color.svg"),
+        (.cursor, "cursor-dark.svg"), (.cursor, "cursor-light.svg"),
+        (.grok, "grok-dark.svg"), (.grok, "grok-light.svg"),
+        (.copilot, "copilot-dark.svg"), (.copilot, "copilot-light.svg"),
+        (.opencode, "opencode-dark.svg"), (.opencode, "opencode-light.svg"),
+        (.antigravity, "antigravity-dark.svg"), (.antigravity, "antigravity-light.svg"),
+        (.muse, "muse-dark.svg"), (.muse, "muse-light.svg"),
+        (.antigravity, "antigravity-color.png"), (.muse, "muse-color.svg"),
     ]
 
     /// The ink box as a fraction of the drawn image, plus the image's own aspect. Drawn into
@@ -37,8 +41,8 @@ struct BrandMarkInkTests {
     }
 
     private static func inkBox(of name: String) throws -> InkBox {
-        let url = brandIconsDirectory.appendingPathComponent("\(name).svg")
-        let svg = try #require(NSImage(contentsOf: url), "missing brand SVG \(name)")
+        let url = brandIconsDirectory.appendingPathComponent(name)
+        let image = try #require(NSImage(contentsOf: url), "missing brand image \(name)")
         let side = 512
         let rep = try #require(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
@@ -47,7 +51,7 @@ struct BrandMarkInkTests {
         ))
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        svg.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
         NSGraphicsContext.restoreGraphicsState()
 
         let data = try #require(rep.bitmapData)
@@ -66,12 +70,13 @@ struct BrandMarkInkTests {
             right: (f - Double(maxX + 1)) / f,
             top: Double(minY) / f,
             bottom: (f - Double(maxY + 1)) / f,
-            aspect: svg.size.height > 0 ? svg.size.width / svg.size.height : .nan
+            aspect: image.size.height > 0 ? image.size.width / image.size.height : .nan
         )
     }
 
-    @Test(arguments: markFiles)
-    func everyMarkIsTrimmedToItsInk(_ name: String) throws {
+    @Test(arguments: marks)
+    func everyMarkIsTrimmedToItsInk(_ mark: (ProviderID, String)) throws {
+        let name = mark.1
         let box = try Self.inkBox(of: name)
         #expect(box.left < 0.01, "\(name) leading margin \(box.left)")
         #expect(box.right < 0.01, "\(name) trailing margin \(box.right)")
@@ -85,8 +90,8 @@ struct BrandMarkInkTests {
     @Test(arguments: [("grok-light", "grok-dark"), ("cursor-light", "cursor-dark"), ("copilot-light", "copilot-dark"),
         ("opencode-light", "opencode-dark"), ("antigravity-light", "antigravity-dark"), ("muse-light", "muse-dark")])
     func lightAndDarkPairsTrimToTheSameBox(_ pair: (String, String)) throws {
-        let light = try Self.inkBox(of: pair.0)
-        let dark = try Self.inkBox(of: pair.1)
+        let light = try Self.inkBox(of: pair.0 + ".svg")
+        let dark = try Self.inkBox(of: pair.1 + ".svg")
         #expect(abs(light.aspect - dark.aspect) < 0.001, "\(pair.0) vs \(pair.1) aspect")
         #expect(abs(light.left - dark.left) < 0.01)
         #expect(abs(light.right - dark.right) < 0.01)
@@ -97,23 +102,35 @@ struct BrandMarkInkTests {
     /// The Core `inkAspect` table is what the asset-catalog surfaces (iOS, both widget
     /// families) size their marks by — they only ever see an `Image(name)` and cannot
     /// measure the artwork. This is the link that keeps the table honest.
-    @Test(arguments: [
-        (ProviderID.claude.raw, "claude-color"),
-        (ProviderID.codex.raw, "codex-color"),
-        (ProviderID.grok.raw, "grok-light"),
-        (ProviderID.cursor.raw, "cursor-light"),
-        (ProviderID.copilot.raw, "copilot-light"),
-        (ProviderID.opencode.raw, "opencode-light"),
-        (ProviderID.opencode.raw, "opencode-dark"),
-        (ProviderID.antigravity.raw, "antigravity-light"),
-        (ProviderID.antigravity.raw, "antigravity-dark"),
-        (ProviderID.muse.raw, "muse-light"),
-        (ProviderID.muse.raw, "muse-dark"),
-    ])
-    func coreInkAspectMatchesTheShippedArtwork(_ pair: (String, String)) throws {
+    @Test(arguments: marks)
+    func coreInkAspectMatchesTheShippedArtwork(_ pair: (ProviderID, String)) throws {
         let measured = try Self.inkBox(of: pair.1).aspect
-        let declared = HeadroomBrandMark.inkAspect(for: pair.0)
-        #expect(abs(measured - declared) / declared < 0.01, "\(pair.0): art \(measured), table \(declared)")
+        let declared = HeadroomBrandMark.inkAspect(for: pair.0.raw)
+        #expect(abs(measured - declared) / declared < 0.01, "\(pair.1): art \(measured), table \(declared)")
+    }
+
+    @MainActor
+    @Test(arguments: [ProviderID.antigravity, .muse])
+    func appShowsColourAndMenuBarKeepsTheOriginalVector(_ id: ProviderID) throws {
+        for dark in [false, true] {
+            let art = try #require(BrandIconImage.image(for: id, scheme: dark ? .dark : .light))
+            let bitmap = try MenuBarMarkRenderTests.bitmap(art, scale: 1)
+            let pixels = try #require(bitmap.bitmapData)
+            // Both official marks have saturated blue ink, absent from the grey templates.
+            let hasBlue = (0..<bitmap.pixelsHigh).contains { y in
+                (0..<bitmap.pixelsWide).contains { x in
+                    let i = y * bitmap.bytesPerRow + x * 4
+                    return Int(pixels[i + 2]) - Int(pixels[i]) > 100
+                }
+            }
+            #expect(hasBlue)
+            let filename = id.raw + (dark ? "-dark.svg" : "-light.svg")
+            let expected = try #require(NSImage(contentsOf: Self.brandIconsDirectory.appendingPathComponent(filename)))
+            let vector = try #require(BrandIconImage.vector(for: id, isDark: dark))
+            let actualInk = try MenuBarMarkRenderTests.bitmap(vector, scale: 4)
+            let expectedInk = try MenuBarMarkRenderTests.bitmap(expected, scale: 4)
+            #expect(MenuBarMarkRenderTests.digest(actualInk) == MenuBarMarkRenderTests.digest(expectedInk))
+        }
     }
 }
 

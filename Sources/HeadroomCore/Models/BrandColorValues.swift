@@ -150,12 +150,9 @@ public enum HeadroomBrandColorValues {
     /// palette is a warm neutral (the mark's inner block is `#5A5858`), which keeps it apart
     /// from Cursor's and Copilot's cooler neutrals (U6, OpenCode plan).
     public static let opencode = HeadroomRGBColor(red: 0.35, green: 0.34, blue: 0.34)
-    /// Antigravity ships its monochrome mark (the color mark's blurred gradient does not
-    /// survive AppKit's SVG renderer), so it takes a neutral like the other monochrome marks.
-    /// The mark, not this accent, tells them apart.
+    /// Antigravity and Muse keep neutral fallback tints. Their full-colour marks carry
+    /// the gradients, and the menu bar and Lock Screen draw their own ink.
     public static let antigravity = HeadroomRGBColor(red: 0.36, green: 0.36, blue: 0.38)
-    /// Muse ships a monochrome mark (Muse plan step 6), so it takes a neutral too: a cool one,
-    /// leaning a little further toward blue than Antigravity's.
     public static let muse = HeadroomRGBColor(red: 0.34, green: 0.36, blue: 0.40)
 
     /// R2C13: the value ceiling for the two monochrome marks. Their artwork shipped at the
@@ -886,7 +883,7 @@ public enum HeadroomBrandMark {
     /// after OA2 trimmed them to their ink. Kept here rather than read from the artwork so
     /// the asset-catalog surfaces (iOS, both widget families), which only ever see an
     /// `Image(name)`, size their marks by exactly the same numbers the Mac popover does.
-    /// `BrandMarkInkTests` re-measures the SVGs and fails if a mark is re-cut without this
+    /// `BrandMarkInkTests` re-measures the SVGs and PNG and fails if a mark is re-cut without this
     /// table following it.
     public static func inkAspect(for providerID: String) -> Double {
         switch providerID {

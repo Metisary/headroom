@@ -33,6 +33,10 @@ targets:
       - path: Sources/HeadroomApp
         excludes:
           - HeadroomApp.entitlements
+          - Resources/BrandIcons
+      # The Mac loads both PNG and SVG marks by filename from the bundle.
+      - path: Sources/HeadroomApp/Resources/BrandIcons
+        buildPhase: resources
       # L9P: the Widgets & iPhone settings pane previews the real small/medium widget
       # bodies. Compiled into the app the same way the two widget extensions compile it.
       - path: Sources/HeadroomWidgetSharedUI
