@@ -29,6 +29,7 @@ public struct MeterGauge: View {
     /// gauge reserves its larger size in layout rather than being `scaleEffect`-ed into it.
     /// Hairline strokes stay in points. The Mac passes 1, where nothing changes.
     public var scale: CGFloat = 1
+    public let microTrackWidth: CGFloat?
 
     public init(
         style: MeterStyle,
@@ -36,7 +37,8 @@ public struct MeterGauge: View {
         severity: UsageSeverity,
         freshness: UsageWindowFreshness,
         miniatureSegmentCount: Int? = nil,
-        scale: CGFloat = 1
+        scale: CGFloat = 1,
+        microTrackWidth: CGFloat? = nil
     ) {
         self.style = style
         self.fraction = fraction
@@ -44,6 +46,7 @@ public struct MeterGauge: View {
         self.freshness = freshness
         self.miniatureSegmentCount = miniatureSegmentCount
         self.scale = scale
+        self.microTrackWidth = microTrackWidth
     }
 
     @Environment(\.colorScheme) private var scheme
@@ -84,6 +87,7 @@ public struct MeterGauge: View {
     }
 
     private var microWidth: CGFloat {
+        if let microTrackWidth, resolvedShape != .tube { return microTrackWidth }
         switch resolvedShape {
         case .chip: return CGFloat(MeterGeometry.microChipWidth) * scale
         case .machined: return CGFloat(MeterGeometry.microMachinedWidth) * scale
@@ -357,7 +361,7 @@ public struct MeterGauge: View {
             isUnavailable: freshness.isUnavailable,
             gap: gap,
             radius: radius,
-            cellWidth: style.format == .micro ? CGFloat(MeterGeometry.microCellWidth) * scale : nil,
+            cellWidth: style.format == .micro && microTrackWidth == nil ? CGFloat(MeterGeometry.microCellWidth) * scale : nil,
             gaugeHeight: gaugeHeight,
             tipHeight: tipHeight,
             cellColor: { index, lit in

@@ -162,14 +162,16 @@ enum PopoverRenderHarness {
             if let name = renderScenarioArgument() {
                 let scenario = MultiAccountScenario(rawValue: name)
                 let state = State(rawValue: name)
-                if scenario == nil, state == nil {
-                    let valid = State.allCases.map(\.rawValue) + MultiAccountScenario.allCases.map(\.rawValue)
+                if scenario == nil, state == nil, name != "standard-accounts" {
+                    let valid = State.allCases.map(\.rawValue) + MultiAccountScenario.allCases.map(\.rawValue) + ["standard-accounts"]
                     FileHandle.standardError.write(Data("✗ Unknown --render-scenario '\(name)'. Valid: \(valid.joined(separator: ", "))\n".utf8))
                     exit(2)
                 }
                 for dark in [false, true] {
                     let url = outDir.appendingPathComponent("popover-\(name)-\(dark ? "dark" : "light").png")
-                    let ok = if let scenario {
+                    let ok = if name == "standard-accounts" {
+                        await renderMulti(store: standardAccountsStore(), dark: dark, to: url)
+                    } else if let scenario {
                         await renderMulti(scenario: scenario, dark: dark, to: url)
                     } else {
                         await render(state: state ?? .connected, percentageMode: .remaining, dark: dark, to: url)
@@ -341,11 +343,43 @@ enum PopoverRenderHarness {
         }
     }
 
+    /// P3. The other fixtures pair two limits per account and never put an old window
+    /// without a reset inside a live snapshot.
+    private static func standardAccountsStore() -> UsageStore {
+        let now = Date()
+        let accounts = [
+            ProviderAccount.builtIn(for: .codex),
+            ProviderAccount(id: AccountID("work"), providerID: .codex, label: "Account 2"),
+            ProviderAccount.builtIn(for: .copilot)
+        ]
+        let windows = [
+            UsageWindow(kind: .weekly, utilization: 100, resetsAt: now.addingTimeInterval(3 * 86400 + 19 * 3600)),
+            UsageWindow(kind: .weekly, utilization: 64, resetsAt: now.addingTimeInterval(5 * 86400 + 19 * 3600)),
+            UsageWindow(kind: .billingPeriod(label: "Monthly", duration: 30 * 86400), utilization: 100,
+                        resetSchedule: .unresolved(.absent), freshness: .stale(observedAt: now.addingTimeInterval(-7200)))
+        ]
+        let providers = zip(accounts, windows).map { account, window in
+            let id = account.providerID
+            let email = account.isBuiltIn ? "me@example.org" : "a.long.account.name@work.example.org"
+            let snapshot = UsageSnapshot(providerID: id, windows: [window], planLabel: id == .codex ? "Pro" : nil,
+                                         accountEmail: id == .codex ? email : nil, capturedAt: now, freshness: .live)
+            return DemoUsageProvider(id: id, displayName: id.displayName, snapshot: snapshot, accountID: account.id)
+        }
+        let preferences = renderPreferences(mode: .remaining)
+        for id in [ProviderID.codex, .copilot] {
+            if let surface = UsageSurface.subscription(for: id) { preferences.setSurfaceEnabled(true, for: surface) }
+        }
+        return UsageStore(providers: providers, preferences: preferences, accounts: accounts)
+    }
+
     private static func renderMulti(scenario: MultiAccountScenario, dark: Bool, to url: URL) async -> Bool {
+        await renderMulti(store: multiStore(for: scenario), dark: dark, to: url)
+    }
+
+    private static func renderMulti(store: UsageStore, dark: Bool, to url: URL) async -> Bool {
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         ClaudeSetupSession.openedSetupAt = nil
         CodexSetupSession.openedSetupAt = nil
-        let store = multiStore(for: scenario)
         store.refreshNow()
         try? await Task.sleep(for: .milliseconds(700))
         await awaitSettledRefresh(store)

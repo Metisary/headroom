@@ -104,6 +104,19 @@ public struct MeterSuffixLabel: View {
     }
 }
 
+public enum MicroRowLayout: Equatable, Sendable {
+    case original
+    case standard
+    /// The host supplies the identity and accessories in the label slot.
+    case account(String)
+
+    // P3 gives the gauge the space that the per-row suffix and trailing gutter used.
+    public static let gaugeWidth: CGFloat = 68
+    public static let gap: CGFloat = 10
+    public static let percentWidth: CGFloat = 46
+    public static let valueWidth = gaugeWidth + gap + percentWidth
+}
+
 /// One usage row in either the full two-line frame or the compact micro frame.
 /// The row owns text, accessibility, and value motion; `MeterGauge` owns every
 /// shape × fill rendering decision.
@@ -115,6 +128,7 @@ public struct UsageBarView: View {
     /// KTD6.2: the canonical normalized value plus the window it describes. The percentage,
     /// fill and severity ink all read `reading`, never the window's raw arithmetic.
     public let reading: UsageMeterReading
+    public let microLayout: MicroRowLayout
     public let percentageMode: UsagePercentageMode
     public let now: Date
     public let meterStyle: MeterStyle
@@ -179,9 +193,11 @@ public struct UsageBarView: View {
         resetNotReadLine: String? = nil,
         showsWindowState: Bool = true,
         dimsLabels: Bool = false,
-        providerID: ProviderID? = nil
+        providerID: ProviderID? = nil,
+        microLayout: MicroRowLayout = .original
     ) {
         self.reading = reading
+        self.microLayout = microLayout
         self.percentageMode = percentageMode
         self.now = now
         self.meterStyle = meterStyle
@@ -208,7 +224,8 @@ public struct UsageBarView: View {
         resetNotReadLine: String? = nil,
         showsWindowState: Bool = true,
         dimsLabels: Bool = false,
-        providerID: ProviderID? = nil
+        providerID: ProviderID? = nil,
+        microLayout: MicroRowLayout = .original
     ) {
         self.init(
             reading: UsageMeterReading(window: window),
@@ -222,7 +239,8 @@ public struct UsageBarView: View {
             resetNotReadLine: resetNotReadLine,
             showsWindowState: showsWindowState,
             dimsLabels: dimsLabels,
-            providerID: providerID
+            providerID: providerID,
+            microLayout: microLayout
         )
     }
 
@@ -251,7 +269,7 @@ public struct UsageBarView: View {
     private var labelSize: CGFloat { tuning.labelSize * scale }
     private var resetSize: CGFloat { tuning.resetSize * scale }
     private static let percentSize: CGFloat = 18
-    private var percentSize: CGFloat { tuning.percentSize * scale }
+    private var percentSize: CGFloat { microLayout == .original ? tuning.percentSize * scale : compactPercentSize }
     private var percentWeight: Font.Weight { HeadroomTuning.weight(tuning.percentWeight) }
     private var labelWeight: Font.Weight { HeadroomTuning.weight(tuning.labelWeight) }
     /// FS1 (Kyle, Sep 2026): Full sat its full-width gauge 5pt under the label it belongs
@@ -504,13 +522,16 @@ public struct UsageBarView: View {
                         // M3A′: Micro has no room for the state label — a rendered "· Last known …"
                         // pushes the gauge and numeral out of the card — so the state travels in
                         // the tooltip and the accessibility value instead of a line of its own.
-                        microRow.help(microHelp)
+                        switch microLayout {
+                        case .original: microRow.help(microHelp)
+                        case .standard, .account: standardMicroRow.help(microHelp)
+                        }
                     }
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(spokenLabel) usage")
+        .accessibilityLabel(usageLabel)
         .accessibilityValue(accessibilityValue)
         .accessibilityHidden(compactLabel != nil)
         // M9A: a staged arrival waits one beat so the count-up starts after the popover has
@@ -620,6 +641,39 @@ public struct UsageBarView: View {
             if !inlineReset {
                 resetLabel(fixedSize: false)
             }
+        }
+    }
+
+    private var usageLabel: String {
+        if case .account(let name) = microLayout { return "\(name), \(spokenLabel) usage" }
+        return "\(spokenLabel) usage"
+    }
+
+    private var standardMicroRow: some View {
+        let line = Countdown.standardMeterResetLine(for: window, now: now)
+        return HStack(spacing: MicroRowLayout.gap) {
+            if case .account = microLayout {
+                resetLabel(line, fixedSize: true, short: dimmed || window.resetSchedule.deadline == nil)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    standardLabels(line, name: label, short: false)
+                    standardLabels(line, name: shortName ?? label, short: true)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            gauge
+            numeralCluster(capCentred: true)
+        }
+    }
+
+    private func standardLabels(_ line: MeterResetLine?, name: String, short: Bool) -> some View {
+        HStack(spacing: MicroRowLayout.gap) {
+            labelText(name)
+                .widgetCapHeightCentered(size: labelSize, weight: labelWeight)
+                .fixedSize(horizontal: !short, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            resetLabel(line, fixedSize: true, short: short)
+            unavailableSlot
         }
     }
 
@@ -773,7 +827,12 @@ public struct UsageBarView: View {
 
     @ViewBuilder
     private func resetLabel(fixedSize: Bool, short: Bool = false) -> some View {
-        if let resetLine {
+        resetLabel(resetLine, fixedSize: fixedSize, short: short)
+    }
+
+    @ViewBuilder
+    private func resetLabel(_ line: MeterResetLine?, fixedSize: Bool, short: Bool) -> some View {
+        if let resetLine = line {
             Text(short ? resetLine.shortCountdown : resetLine.countdown)
                 .font(.system(size: resetSize).monospacedDigit())
                 .foregroundStyle(countdownInk)
@@ -801,11 +860,15 @@ public struct UsageBarView: View {
                 .font(.system(size: percentSize, weight: percentWeight).monospacedDigit())
                 .foregroundStyle(numeralInk)
                 .contentTransition(numeralTransition)
-                .frame(minWidth: percentColumnWidth(size: percentSize, weight: percentWeight), alignment: .trailing)
+                .frame(minWidth: microLayout == .original
+                       ? percentColumnWidth(size: percentSize, weight: percentWeight) : MicroRowLayout.percentWidth,
+                       alignment: .trailing)
                 .widgetCapHeightCentered(size: percentSize, weight: percentWeight)
             // R2B2: an `.unavailable` row has no term to print, but it keeps the column —
             // otherwise its "—" and gauge slide right of the live rows stacked above it.
-            MeterSuffixLabel(term: percentageMode.term, isVisible: displayedValue.pct != nil, scale: scale)
+            if microLayout == .original {
+                MeterSuffixLabel(term: percentageMode.term, isVisible: displayedValue.pct != nil, scale: scale)
+            }
         }
         .fixedSize()
     }
@@ -865,7 +928,8 @@ public struct UsageBarView: View {
             fraction: displayedValue.fraction,
             severity: displayedSeverity,
             freshness: gaugeFreshness,
-            scale: scale
+            scale: scale,
+            microTrackWidth: microLayout == .original ? nil : MicroRowLayout.gaugeWidth
         )
     }
 

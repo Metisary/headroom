@@ -90,9 +90,9 @@ struct CompactCardMarkTests {
         #expect(slots.allSatisfy { $0.fragmentHeader == Double(CompactCardHeader.height) })
     }
 
-    @Test @MainActor func standardPiecesCarryNoHeader() {
+    @Test @MainActor func fullFormatPiecesCarryNoHeader() {
         let slots = ProviderCardView.columnSlots(providerID: .claude, entries: entries(7), capabilityStatus: nil,
-                                                 accountLayout: .standard)
+                                                 accountLayout: .standard, format: .full)
         #expect(slots.allSatisfy { $0.fragmentHeader == 0 })
     }
 }

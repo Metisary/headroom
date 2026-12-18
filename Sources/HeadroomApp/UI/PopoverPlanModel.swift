@@ -11,7 +11,7 @@ struct PopoverColumnSlot: Equatable {
     let id: String
     let providerID: ProviderID?
     var headerID: String? = nil
-    /// The header each piece of this item's card repeats (the Compact column labels).
+    /// The header each piece of this item's card repeats (Standard heading or Compact column labels).
     var fragmentHeader: Double = 0
 
     var isSpend: Bool { providerID == nil }
@@ -55,7 +55,7 @@ final class PopoverPlanModel {
     @ObservationIgnored private let cap: Double
     @ObservationIgnored private var layout: AccountLayout?
     private var allowsHorizontalExpansion = true
-    private var metrics: AccountColumnsMetrics { Self.metrics(for: layout ?? .standard) }
+    private var metrics: AccountColumnsMetrics { Self.metrics(for: layout ?? .standard, format: format) }
     @ObservationIgnored private let savedHeights: @MainActor (PopoverHeightsKey) -> [String: Double]
     @ObservationIgnored private let saveHeights: @MainActor ([String: Double], PopoverHeightsKey) -> Void
     @ObservationIgnored private var hasSeeded = false
@@ -184,10 +184,13 @@ final class PopoverPlanModel {
         replanIfNeeded()
     }
 
-    /// Compact rows sit 4pt apart in a card; Standard sections 26pt.
-    static func metrics(for layout: AccountLayout) -> AccountColumnsMetrics {
+    static func metrics(for layout: AccountLayout, format: GaugeFormat) -> AccountColumnsMetrics {
         var metrics = AccountColumnsMetrics.popover
-        if layout == .compact { metrics.accountGap = Double(CompactAccountRow.rowGap) }
+        if layout == .compact {
+            metrics.accountGap = Double(CompactAccountRow.rowGap)
+        } else if format == .micro {
+            metrics.accountGap = PopoverHeightEstimate.microGap
+        }
         return metrics
     }
 
@@ -219,7 +222,7 @@ final class PopoverPlanModel {
             if let headerID = slot.headerID {
                 guard let header = heights[headerID] else { return nil }
                 // The capability card's header sits a Standard account gap above its accounts.
-                height += header + AccountColumnsMetrics.popover.accountGap
+                height += header + (slot.fragmentHeader > 0 ? metrics.accountGap : AccountColumnsMetrics.popover.accountGap)
             }
             items.append(AccountColumnsItem(
                 id: slot.id, groupID: slot.groupID, height: height, isSpend: slot.isSpend,
@@ -268,7 +271,7 @@ struct PopoverCardFragment: Identifiable, Equatable {
 }
 
 /// GF2: which saved heights apply. Layout and meter format both change how tall a row draws
-/// (Full rows are 17pt taller per window than Micro).
+/// (Full rows are 23pt taller per window than Micro).
 struct PopoverHeightsKey: Hashable {
     let layout: AccountLayout
     let format: GaugeFormat
@@ -283,7 +286,7 @@ struct PopoverHeightsKey: Hashable {
 /// seed the user's real popover.
 @MainActor
 enum PopoverColumnHeightsStore {
-    private static let keyPrefix = "popoverColumnHeights.v1."
+    private static let keyPrefix = "popoverColumnHeights.v2."
     private static var inMemory: [PopoverHeightsKey: [String: Double]] = [:]
     private static let persists = !AppComposition.usesInertPhoneSync()
 
@@ -302,13 +305,16 @@ enum PopoverColumnHeightsStore {
 }
 
 /// GF2: a first-open stand-in for a slot nobody has measured yet, from the heights the popover
-/// draws (measured 2026-11-25 with `--render-popover` across multi-7, six-providers,
-/// banked-resets and multi-mixed). Standard sections grow by one meter row per window: 31pt in
+/// draws in multi-7, six-providers, banked-resets and multi-mixed. Standard sections grow by 25pt in
 /// Micro and 48pt in Full. A Compact row is one line; an account showing a state instead of
 /// meters (sign-in, setup) is a short sentence block. It only has to pick the right column
 /// count; it never draws anything.
 @MainActor
 enum PopoverHeightEstimate {
+    // P3. A 25pt row pitch leaves 7pt between 18pt lines. The heading includes its gap.
+    static let singleLine: Double = 18
+    static let microGap: Double = 7
+    static let standardHeader = singleLine + microGap
     static let stateBlock: Double = 51
     static let compactRow: Double = 26
     static let compactStateBlock: Double = 73
@@ -321,21 +327,22 @@ enum PopoverHeightEstimate {
             return windows > 0 ? compactRow : compactStateBlock
         case .standard:
             guard windows > 0 else { return stateBlock }
-            return format == .full ? 11 + 48 * Double(windows) : 13 + 31 * Double(windows)
+            return format == .full ? 11 + 48 * Double(windows) : 15 + (singleLine + microGap) * Double(windows)
         }
     }
 
     /// A card that does not split: its accounts stacked one account gap apart.
     static func card(windows: [Int], layout: AccountLayout, format: GaugeFormat) -> Double {
         guard !windows.isEmpty else { return stateBlock }
-        let gap = PopoverPlanModel.metrics(for: layout).accountGap
+        let gap = PopoverPlanModel.metrics(for: layout, format: format).accountGap
         return windows.map { account(windows: $0, layout: layout, format: format) }.reduce(0, +)
             + gap * Double(windows.count - 1)
     }
 
-    /// The spend card: 51pt for two providers in Standard, 82pt in Compact.
-    static func spend(providers: Int, layout: AccountLayout) -> Double {
-        let perRow: Double = layout == .compact ? 41 : 25.5
-        return perRow * Double(max(providers, 1))
+    static func spend(providers: Int, layout: AccountLayout, format: GaugeFormat) -> Double {
+        let rows = Double(max(providers, 1))
+        if layout == .compact { return 41 * rows }
+        if format == .full { return 25.5 * rows }
+        return standardHeader + rows * singleLine + (rows - 1) * microGap
     }
 }

@@ -78,9 +78,6 @@ struct PopoverView: View {
         PopoverTopPinnedLayout(reportIdealHeight: idealHeightReport) { timeline }
     }
 
-    /// KTD8: one provider's card rows, engine rows then visible remembered rows, each with
-    /// the snapshot it draws. A remembered row's is its aged last reading (KTD10), so this
-    /// does no aging of its own.
     /// GF2: every slot's first-open stand-in height, keyed as `ProviderCardView.columnSlots`
     /// keys them: each account, each provider's whole card, its capability header, and spend.
     static func estimatedSlotHeights(
@@ -88,7 +85,8 @@ struct PopoverView: View {
         entriesByProvider: [ProviderID: [ProviderAccountEntry]],
         spendProviders: Int,
         layout: AccountLayout,
-        format: GaugeFormat
+        format: GaugeFormat,
+        collapsed: Set<AccountKey> = []
     ) -> [String: Double] {
         var heights: [String: Double] = [:]
         for id in providerOrder {
@@ -99,19 +97,23 @@ struct PopoverView: View {
                     ? PopoverHeightEstimate.pendingWindows : entry.snapshot.windows.count
             }
             for (entry, count) in zip(entriesByProvider[id] ?? [], windows) {
-                heights[entry.account.key.description] = PopoverHeightEstimate.account(
-                    windows: count, layout: layout, format: format)
+                heights[entry.account.key.description] = collapsed.contains(entry.account.key)
+                    ? PopoverHeightEstimate.singleLine
+                    : PopoverHeightEstimate.account(windows: count, layout: layout, format: format)
             }
             heights[ProviderCardView.wholeCardSlotID(id)] = PopoverHeightEstimate.card(
                 windows: windows, layout: layout, format: format)
             heights[ProviderCardView.capabilityHeaderID(id)] = PopoverHeightEstimate.stateBlock
         }
-        heights[PopoverColumnSlot.spendID] = PopoverHeightEstimate.spend(providers: spendProviders, layout: layout)
+        heights[PopoverColumnSlot.spendID] = PopoverHeightEstimate.spend(providers: spendProviders, layout: layout, format: format)
         return heights
     }
 
-    static func accountEntries(for providerID: ProviderID, in store: UsageStore) -> [ProviderAccountEntry] {
-        let rows = store.displayAccounts(for: providerID)
+    /// KTD8: engine rows then visible remembered rows, each with its display snapshot.
+    static func accountEntries(
+        for providerID: ProviderID, in store: UsageStore, rows: [DisplayAccount]? = nil
+    ) -> [ProviderAccountEntry] {
+        let rows = rows ?? store.displayAccounts(for: providerID)
         // U8: read once per provider, and only when it has a remembered row to tag.
         let lastReadAt: [AccountKey: Date] = rows.contains(where: \.isRemembered)
             ? Dictionary(
@@ -143,17 +145,54 @@ struct PopoverView: View {
         }
     }
 
+    private var standardMicro: Bool {
+        store.accountLayout == .standard && store.meterStyle.format == .micro
+    }
+
+    /// P3. The resolver and both card fragments read the same snapshots, including the
+    /// visibility filters and any merged or remembered rows. Never query the store per fragment.
+    private func cardInputs(now: Date) -> (
+        entries: [ProviderID: [ProviderAccountEntry]], recipes: [ProviderID: StandardCardRecipe]
+    ) {
+        var entries: [ProviderID: [ProviderAccountEntry]] = [:]
+        var recipes: [ProviderID: StandardCardRecipe] = [:]
+        let usesRecipe = standardMicro
+        for id in store.providerOrder {
+            let display = store.displayProjection(for: id)
+            let accounts = Self.accountEntries(for: id, in: store, rows: display.rows)
+            entries[id] = accounts
+            guard usesRecipe else { continue }
+            let readings = Dictionary(uniqueKeysWithValues: accounts.map { ($0.account.key, $0.snapshot) })
+            let recovering = store.providerCapabilities[id]?.state.recoveryPresentation != nil
+            recipes[id] = StandardCardRecipe(
+                display: display, providerName: store.displayNames[id] ?? id.raw,
+                useEmailAsName: store.useEmailAsAccountName, mode: store.menuBarAccountMode,
+                choice: store.menuBarWindowChoice(for: id), percentageMode: store.usagePercentageMode,
+                now: now, snapshots: readings,
+                requiresSection: { account in
+                    if recovering { return true }
+                    let state = SetupSessions.state(for: account)
+                    return state.holdsDisplayMerge || compactRowNeedsStandardSection(
+                        state: state,
+                        offersStopWaiting: setupSessionOffersStopWaiting(
+                            state: state, hasActiveHandoff: SetupSessions.hasActiveHandoff(for: account)
+                        ),
+                        hasFailureMessage: SetupSessions.failureMessage(for: account) != nil
+                    )
+                }
+            )
+        }
+        return (entries, recipes)
+    }
+
     private var timeline: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = pinnedDate ?? context.date
             let _ = BenchCounters.hit("PopoverView.timeline")
             // KTD8 (default-login plan U7): the display list, so a remembered row joins
             // its provider's card, the row titles and the column plan.
-            let entriesByProvider = store.providerOrder.reduce(
-                into: [ProviderID: [ProviderAccountEntry]]()
-            ) { entries, id in
-                entries[id] = Self.accountEntries(for: id, in: store)
-            }
+            let (entriesByProvider, recipes) = cardInputs(now: now)
+            let collapsed = Set(recipes.values.flatMap(\.collapsed))
             let accountsByVisibleProvider = entriesByProvider.mapValues { $0.map(\.account) }
             let anyProviderMultiAccount = surfaceUsesAccountRows(
                 accountsByProvider: accountsByVisibleProvider
@@ -172,6 +211,7 @@ struct PopoverView: View {
                     entries: entriesByProvider[id] ?? [],
                     capabilityStatus: store.providerCapabilities[id],
                     accountLayout: store.accountLayout,
+                    format: store.meterStyle.format,
                     showsCodexSparkCounters: store.showCodexSparkCountersInApp,
                     antigravityRowVisibility: store.antigravityRowVisibility
                 )
@@ -187,7 +227,8 @@ struct PopoverView: View {
                         entriesByProvider: entriesByProvider,
                         spendProviders: store.apiSpendProviderOrder.count,
                         layout: store.accountLayout,
-                        format: store.meterStyle.format
+                        format: store.meterStyle.format,
+                        collapsed: collapsed
                     )
                 }
             )
@@ -215,6 +256,7 @@ struct PopoverView: View {
                 rows: store.providerOrder.flatMap { id in
                     (entriesByProvider[id] ?? []).map { $0.snapshot.windows.map(\.kind) }
                 },
+                collapsed: collapsed,
                 resetLines: store.providerOrder.reduce(0) { count, id in
                     count + (entriesByProvider[id] ?? []).reduce(0) { sum, entry in
                         guard entry.isRemembered else { return sum }
@@ -245,6 +287,7 @@ struct PopoverView: View {
                                         fragment,
                                         providerID: id,
                                         entries: entriesByProvider[id] ?? [],
+                                        recipe: recipes[id],
                                         anyProviderMultiAccount: anyProviderMultiAccount,
                                         menuBarSourceKeys: menuBarSourceKeys,
                                         now: now
@@ -371,7 +414,7 @@ struct PopoverView: View {
             .onDisappear {
                 columns.popoverDidClose()
                 if let popoverWindow { planVerticalCardsHeight(under: popoverWindow) }
-                fitPopoverWindow(columns: columns.drawnPlan(for: columnSlots).columnCount)
+                fitPopoverWindow(columns: columns.drawnPlan(for: columnSlots, format: store.meterStyle.format).columnCount)
             }
             // SQ1 / GF1: each open refits the reused window to the last ideal height.
             .onAppear { if fitsMenuBarWindowHeight { heightFitter.scheduleFit() } }
@@ -400,6 +443,7 @@ struct PopoverView: View {
         _ fragment: PopoverCardFragment,
         providerID id: ProviderID,
         entries: [ProviderAccountEntry],
+        recipe: StandardCardRecipe?,
         anyProviderMultiAccount: Bool,
         menuBarSourceKeys: Set<AccountKey>,
         now: Date
@@ -450,7 +494,8 @@ struct PopoverView: View {
                     Task { await AccountsSettingsInteractions.stopWaitingAndRemove(account, from: store) }
                 },
                 hasReadingOnRecord: { store.hasReadingOnRecord($0) },
-                antigravityRowVisibility: store.antigravityRowVisibility
+                antigravityRowVisibility: store.antigravityRowVisibility,
+                standardRecipe: recipe
             )
             .id(meterRecipeKey)
             .transition(.opacity)
@@ -623,7 +668,8 @@ struct PopoverView: View {
         // status raised so its cap centre matches the title's, and the gear centred at
         // the title's cap centre above the baseline.
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("Usage")
+            Text(standardMicro ? "Usage \(store.usagePercentageMode.term)" : "Usage")
+                .fixedSize()
                 .font(.system(size: 17, weight: .semibold))
                 .kerning(-0.2)
                 // SQ1: the hosting test reads where the title landed. SwiftUI builds no
@@ -1786,6 +1832,7 @@ struct PopoverCardLayoutSignature: Equatable {
     var freshness: [Freshness]
     var sessions: [SetupSessionState]
     var rows: [[WindowKind]]
+    var collapsed: Set<AccountKey> = []
     /// How many remembered windows draw a reset line. In the Full style that row is shorter
     /// than the meter it replaces, so a reset passing changes the stack's height.
     var resetLines = 0

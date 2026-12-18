@@ -77,6 +77,8 @@ public struct APISpendRow<Mark: View, Waiting: View, AmountDecoration: ViewModif
     /// U21 (KTD15): the phone's whole-surface dimming. The amount takes the same secondary
     /// ink a stale row's does — one demotion, never an opacity multiplier.
     public var dimmed = false
+    public let trailingInset: CGFloat
+    public let showsContext: Bool
     private let mark: (CGFloat) -> Mark
     private let waitingLine: (String) -> Waiting
     private let amountDecoration: AmountDecoration
@@ -93,6 +95,8 @@ public struct APISpendRow<Mark: View, Waiting: View, AmountDecoration: ViewModif
         scale: CGFloat = 1,
         chipFit: APISpendChipFit = .inline,
         dimmed: Bool = false,
+        trailingInset: CGFloat = IdentityRowMetrics.contentTrailingInset,
+        showsContext: Bool = true,
         amountDecoration: AmountDecoration,
         @ViewBuilder mark: @escaping (CGFloat) -> Mark,
         @ViewBuilder waitingLine: @escaping (String) -> Waiting
@@ -106,6 +110,8 @@ public struct APISpendRow<Mark: View, Waiting: View, AmountDecoration: ViewModif
         self.scale = scale
         self.chipFit = chipFit
         self.dimmed = dimmed
+        self.trailingInset = trailingInset
+        self.showsContext = showsContext
         self.amountDecoration = amountDecoration
         self.mark = mark
         self.waitingLine = waitingLine
@@ -136,7 +142,7 @@ public struct APISpendRow<Mark: View, Waiting: View, AmountDecoration: ViewModif
                 // the amount's digits end on the percentages' column. X5 still applies —
                 // with no figure there is nothing to reserve.
                 if amount != nil {
-                    Color.clear.frame(width: IdentityRowMetrics.contentTrailingInset * scale, height: 1)
+                    Color.clear.frame(width: trailingInset * scale, height: 1)
                 }
             }
             // The live "Updated N min ago" sub-line is dropped — the popover header
@@ -348,7 +354,7 @@ public struct APISpendRow<Mark: View, Waiting: View, AmountDecoration: ViewModif
     @ViewBuilder private var chip: some View {
         if let shortBadge = status.shortBadge {
             stateTag(shortBadge, tone: status.tone)
-        } else {
+        } else if showsContext {
             periodChip(contextLabel)
         }
     }

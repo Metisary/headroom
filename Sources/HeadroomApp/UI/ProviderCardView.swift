@@ -336,6 +336,8 @@ struct ProviderCardView: View {
     var hasReadingOnRecord: (AccountKey) -> Bool = { _ in true }
     /// Antigravity's row switches (KTD1), for the same reason.
     var antigravityRowVisibility: AntigravityRowVisibility = .all
+    var standardRecipe: StandardCardRecipe? = nil
+    private var standardMicro: Bool { standardRecipe != nil }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsConnectedChip = false
@@ -363,7 +365,17 @@ struct ProviderCardView: View {
         let _ = BenchCounters.hit("ProviderCardView")
         let presentation = capabilityPresentation
         Group {
-            if let presentation {
+            if isMultiAccount, let standardRecipe {
+                VStack(alignment: .leading, spacing: 0) {
+                    StandardProviderHeading(providerID: providerID,
+                        heading: standardRecipe.headingForFragment(first: isFirstFragment))
+                    if let presentation {
+                        capabilityBody(presentation)
+                    } else {
+                        multiAccountBody
+                    }
+                }
+            } else if let presentation {
                 capabilityBody(presentation)
             } else if isMultiAccount {
                 multiAccountBody
@@ -388,6 +400,7 @@ struct ProviderCardView: View {
                 singleAccountBody
             }
         }
+        .environment(\.standardMicroCard, standardMicro)
         .columnItemHeight(
             Self.wholeCardSlotID(providerID),
             report: Self.splitsByAccount(entries: entries, presentation: presentation) ? nil : onMeasureColumnItem
@@ -456,6 +469,7 @@ struct ProviderCardView: View {
         entries: [ProviderAccountEntry],
         capabilityStatus: ProviderCapabilityStatus?,
         accountLayout: AccountLayout = .standard,
+        format: GaugeFormat = .micro,
         showsCodexSparkCounters: Bool = false,
         antigravityRowVisibility: AntigravityRowVisibility = .all
     ) -> [PopoverColumnSlot] {
@@ -470,12 +484,14 @@ struct ProviderCardView: View {
                 showsCodexSparkCounters: showsCodexSparkCounters,
                 antigravityRowVisibility: antigravityRowVisibility
             ) != nil
+        let header = accountLayout == .standard && format == .micro
+            ? PopoverHeightEstimate.standardHeader : (compactHeader ? Double(CompactCardHeader.height) : 0)
         return drawnAccounts(entries: entries, presentation: presentation).enumerated().map { index, entry in
             PopoverColumnSlot(
                 id: entry.account.key.description,
                 providerID: providerID,
                 headerID: index == 0 && presentation != nil ? capabilityHeaderID(providerID) : nil,
-                fragmentHeader: compactHeader ? Double(CompactCardHeader.height) : 0
+                fragmentHeader: header
             )
         }
     }
@@ -509,8 +525,9 @@ struct ProviderCardView: View {
         entries: [ProviderAccountEntry],
         capabilityStatus: ProviderCapabilityStatus?
     ) -> CapabilityRecoveryPresentation? {
-        capabilityRecoveryPresentation(
-            state: capabilityStatus?.state,
+        guard let state = capabilityStatus?.state, state.recoveryPresentation != nil else { return nil }
+        return capabilityRecoveryPresentation(
+            state: state,
             hasActiveSetupSession: providerCardHasActiveSetupSession(entries: entries),
             hasRetainedReading: providerCardHasRetainedReading(entries: entries)
         )
@@ -554,19 +571,19 @@ struct ProviderCardView: View {
     /// below it — the same account gap `multiAccountBody` uses.
     private func capabilityBody(_ presentation: CapabilityRecoveryPresentation) -> some View {
         let providerAccounts = entries.map(\.account)
-        return VStack(alignment: .leading, spacing: 26) {
+        let emails = capturedEmailsByKey
+        return VStack(alignment: .leading, spacing: standardMicro ? PopoverHeightEstimate.microGap : 26) {
             if isFirstFragment {
                 VStack(alignment: .leading, spacing: 10) {
-                    IdentityRow(
-                        providerID: providerID,
-                        title: displayName,
-                        planLabel: nil,
-                        isMenuBarAccount: false,
-                        isStale: false,
-                        email: nil,
-                        showsPersistentEmail: false,
-                        showsConnectedChip: false
-                    )
+                    if !standardMicro {
+                        IdentityRow(
+                            providerID: providerID, title: displayName, planLabel: nil,
+                            isMenuBarAccount: false, isStale: false, email: nil,
+                            showsPersistentEmail: false, showsConnectedChip: false
+                        )
+                    } else if !isMultiAccount {
+                        accountIdentityRow(for: primaryEntry)
+                    }
                     ProviderCapabilityRecoveryView(
                         presentation: presentation,
                         stopWaitingAccount: activeSetupAccount,
@@ -597,19 +614,16 @@ struct ProviderCardView: View {
                 // Compact: the plan models the 4pt row gap, so each Standard section carries
                 // the rest of the 26pt as its own measured inset, as in `multiAccountBody`.
                 ColumnItemsStack(
-                    spacing: isCompact ? CompactAccountRow.rowGap : PopoverCardMetrics.accountGap,
+                    spacing: accountSpacing,
                     report: onMeasureColumnItem
                 ) {
                     ForEach(inFragment(Self.drawnAccounts(entries: entries, presentation: presentation))) { entry in
                         accountSection(
                             for: entry,
                             providerAccounts: providerAccounts,
+                            emails: emails,
                             showsStopWaiting: false,
-                            // R2C22: the card already stamped the mark on its own header row
-                            // above; a second copy per account row made "✳ Claude" and
-                            // "✳ Personal" read as two provider titles 7pt apart. A fragment in
-                            // the second column has no header (R9), so its rows keep the mark.
-                            showsMark: !isFirstFragment
+                            showsMark: !standardMicro && !isFirstFragment
                         )
                         .padding(.vertical, isCompact ? Self.compactFallbackInset : 0)
                         .layoutValue(key: ColumnItemID.self, value: entry.account.key.description)
@@ -907,8 +921,15 @@ struct ProviderCardView: View {
 
     // MARK: - Multi-account
 
+    private var accountSpacing: CGFloat {
+        if standardMicro { return PopoverHeightEstimate.microGap }
+        return isCompact ? CompactAccountRow.rowGap : tuning.accountGap
+    }
+
     private var multiAccountBody: some View {
         let providerAccounts = entries.map(\.account)
+        let emails = capturedEmailsByKey
+        let waitingKey = activeSetupAccount?.key
         // G3: the inter-account gap chunks accounts without adding chrome; each section owns
         // its identity, so row mode has no separate provider header or account counter.
         // T1A widened it 22 → 26 to hold the grouping now the title sits at `.medium` and
@@ -935,10 +956,10 @@ struct ProviderCardView: View {
                                   percentageMode: percentageMode, showsColabColumn: showsColab)
             }
             ColumnItemsStack(
-                spacing: isCompact ? CompactAccountRow.rowGap : tuning.accountGap,
+                spacing: accountSpacing,
                 report: onMeasureColumnItem
             ) {
-                ForEach(drawn) { entry in
+                ForEach(drawn, id: \.account.key) { entry in
                     Group {
                         if isCompact, let recipe = compactRecipes[entry.id] {
                             compactRow(
@@ -954,7 +975,9 @@ struct ProviderCardView: View {
                             accountSection(
                                 for: entry,
                                 providerAccounts: providerAccounts,
-                                showsStopWaiting: activeSetupAccount?.key == entry.account.key
+                                emails: emails,
+                                showsStopWaiting: waitingKey == entry.account.key,
+                                showsMark: !standardMicro
                             )
                             // R15: a Standard section among Compact rows keeps the full 26pt
                             // account gap from a neighbouring section, and 15pt from a row.
@@ -1043,6 +1066,7 @@ struct ProviderCardView: View {
     private func accountSection(
         for entry: ProviderAccountEntry,
         providerAccounts: [ProviderAccount],
+        emails: [AccountKey: String],
         showsStopWaiting: Bool,
         showsMark: Bool = true
     ) -> some View {
@@ -1050,7 +1074,7 @@ struct ProviderCardView: View {
             title: rowTitle(for: entry.account, in: providerAccounts, providerDisplayName: displayName),
             email: entry.snapshot.accountEmail,
             showsPersistentEmail: showsPersistentEmail(
-                for: entry.account, in: providerAccounts, emailsByKey: capturedEmailsByKey
+                for: entry.account, in: providerAccounts, emailsByKey: emails
             ),
             usesEmailAsName: useEmailAsAccountName
         )
@@ -1069,6 +1093,8 @@ struct ProviderCardView: View {
             onRemoveAccount: removeAction(for: entry.account),
             onRetry: entry.kind.offersRetry ? { (onRetryAccount ?? { _ in onRetrySetup() })(entry.account) } : {},
             showsMark: showsMark,
+            standardMicro: standardMicro,
+            collapsed: standardRecipe?.collapsed.contains(entry.account.key) == true,
             claimBankedResetReveal: claimBankedResetReveal,
             readLoading: { loadingForAccount(entry.account.key) }
         )
@@ -1225,12 +1251,12 @@ struct ProviderCardView: View {
         )
         return IdentityRow(
             providerID: providerID,
-            title: identity.title,
+            title: standardRecipe?.heading.title ?? identity.title,
             planLabel: entry?.snapshot.planLabel,
             isMenuBarAccount: false,
             isStale: entry.map { providerCardHasTransientStaleState($0.snapshot) } ?? false,
             email: identity.email,
-            showsPersistentEmail: identity.showsPersistentEmail,
+            showsPersistentEmail: !standardMicro && identity.showsPersistentEmail,
             showsConnectedChip: showsConnectedChip,
             showsMenuBarSourceGlyph: singleAccountFeedsMenuBar(entry),
             bankedResets: entry?.snapshot.bankedResets,
@@ -1238,6 +1264,8 @@ struct ProviderCardView: View {
             isRevealing: isRevealingBankedResets,
             // CA-P3: the stale chip says "Last read 14 min ago", never a bare "Stale".
             staleReadAge: entry.map { IdentityRowReadAge(capturedAt: $0.snapshot.capturedAt, now: now) },
+            secondaryTitle: standardRecipe?.heading.secondary,
+            alignsToCardEdge: standardMicro,
             loadingAccessory: { loadingForAccount(account.key) }
         )
     }
@@ -1315,12 +1343,13 @@ struct ProviderCardView: View {
             dimmed: dimmed,
             meterStyle: meterStyle,
             arrivalKey: meterArrivalKey,
+            standardMicro: standardMicro,
             providerID: providerID,
             colab: ColabBalanceRecipe(
                 snapshot: snapshot, billingDay: primaryEntry?.colabBillingDay, dimmed: dimmed, now: now)
         )
         .padding(.leading, tuning.meterContentInset)
-        .padding(.trailing, tuning.meterContentInset)
+        .padding(.trailing, standardMicro ? 0 : tuning.meterContentInset)
     }
 
     /// Varied widths (audit UI-13): real content isn't two identical bars, so the
@@ -1328,12 +1357,12 @@ struct ProviderCardView: View {
     /// the ~20–30s first Claude poll so the delay feels intentional, not hung.
     private var pendingSkeleton: some View {
         VStack(alignment: .leading, spacing: 9) {
-            SkeletonMeter(labelWidth: 72, valueWidth: 42, format: meterStyle.format)
-            SkeletonMeter(labelWidth: 86, valueWidth: 36, format: meterStyle.format)
+            SkeletonMeter(labelWidth: 72, valueWidth: 42, format: meterStyle.format, standardMicro: standardMicro)
+            SkeletonMeter(labelWidth: 86, valueWidth: 36, format: meterStyle.format, standardMicro: standardMicro)
             FetchingUsageLine(readLoading: { loadingForAccount(primaryAccount.key) })
         }
         .padding(.leading, tuning.meterContentInset)
-        .padding(.trailing, tuning.meterContentInset)
+        .padding(.trailing, standardMicro ? 0 : tuning.meterContentInset)
     }
 
     /// Permanent failure the user can fix (UI-05) that is not one of the guided setup
@@ -2049,13 +2078,26 @@ enum CardRowMetrics {
     static let titleAxisInset = IdentityRowMetrics.meterContentInset - IdentityRowMetrics.chipBoxOutdent
 }
 
+private extension EnvironmentValues {
+    @Entry var standardMicroCard = false
+}
+
+private struct CardRowAxis: ViewModifier {
+    @Environment(\.standardMicroCard) private var standardMicro
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, leading).padding(.trailing, standardMicro ? 0 : trailing)
+    }
+}
+
 private extension View {
     /// CMM2/CMM6: box on the title axis by default. R2C11: the trailing edge is the meter
     /// column's, so the trailing glyph lines up with the usage rows above it. A card whose
     /// content starts at its own edge (the guided-setup failure notice) passes its own insets.
     func cardRowAxis(leading: CGFloat, trailing: CGFloat) -> some View {
-        padding(.leading, leading)
-            .padding(.trailing, trailing)
+        modifier(CardRowAxis(leading: leading, trailing: trailing))
     }
 }
 
@@ -2306,6 +2348,7 @@ struct UsageBarsStack: View {
     /// M4A: passed straight through so both of an account's rows draw in together on the
     /// first live view of that account this launch. `nil` keeps a stack static.
     var arrivalKey: AccountKey? = nil
+    var standardMicro = false
     /// U8 (R8): per window, in `windows` order, the line that replaces a remembered row's
     /// meter once its reset has passed. Empty (every engine row) draws every meter.
     var resetNotReadLines: [String?] = []
@@ -2336,7 +2379,8 @@ struct UsageBarsStack: View {
             // title. FS1 (Kyle, Sep 2026): Full goes the other way, 9 → 12 — three stacked
             // label-over-gauge rows at 9 packed into a wall, and the row's own internal gap
             // grew to 7, so the gap *between* rows has to stay clearly the larger of the two.
-            VStack(spacing: meterStyle.format == .micro ? tuning.microRowGap : tuning.fullRowGap) {
+            let microGap = standardMicro ? PopoverHeightEstimate.microGap : tuning.microRowGap
+            VStack(spacing: meterStyle.format == .micro ? microGap : tuning.fullRowGap) {
                 // RI1 (2026-09-25 motion audit): rows are keyed by window kind, not position.
                 // Keyed by offset, a window appearing or leaving handed each row below it the
                 // next row's window, so "Weekly 40%" rolled into "5-hour 12%" — motion that
@@ -2358,7 +2402,8 @@ struct UsageBarsStack: View {
                         resetNotReadLine: resetNotReadLines.indices.contains(index) ? resetNotReadLines[index] : nil,
                         showsWindowState: showsWindowState,
                         dimsLabels: dimsLabels,
-                        providerID: providerID
+                        providerID: providerID,
+                        microLayout: standardMicro ? .standard : .original
                     )
                     .resetLine(
                         peers: resetLabelPeers,
@@ -2368,7 +2413,7 @@ struct UsageBarsStack: View {
                     .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
                 }
                 if let colab {
-                    ColabBalanceRow(recipe: colab, dimmed: dimmed, dimsLabels: dimsLabels)
+                    ColabBalanceRow(recipe: colab, dimmed: dimmed, dimsLabels: dimsLabels, alignsToCardEdge: standardMicro)
                         .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
                 }
             }
