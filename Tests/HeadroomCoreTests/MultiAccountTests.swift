@@ -719,6 +719,9 @@ private final class IgnoringSetupScheduler: SetupRetryScheduling {
         #expect(store.menuBarMeters.first?.summary.detail == "Claude weekly, best account, Work")
         #expect(store.menuBarMeters.first?.contributors == [workKey])
         #expect(store.menuBarMeters.first?.fill == nil)
+        store.setSurfaceEnabled(false, for: .claudeSubscription)
+        #expect(store.providerMenuBarMeter(for: .claude).summary.isNeutral)
+        #expect(store.menuBarMeters.first?.contributors == [])
     }
 
     @Test func limitPickerIncludesExtraAccountsAndKeepsMainFallbackPerAccount() async {

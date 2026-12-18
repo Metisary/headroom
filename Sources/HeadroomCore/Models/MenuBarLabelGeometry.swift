@@ -115,11 +115,14 @@ public enum MenuBarLabelGeometry {
         public let textWidth: Double?
         public let needsAttention: Bool
         public let hasMark: Bool
+        public let continuesProvider: Bool
 
-        public init(textWidth: Double?, needsAttention: Bool, hasMark: Bool = false) {
+        public init(textWidth: Double?, needsAttention: Bool, hasMark: Bool = false,
+                    continuesProvider: Bool = false) {
             self.textWidth = textWidth
             self.needsAttention = needsAttention
             self.hasMark = hasMark
+            self.continuesProvider = continuesProvider
         }
     }
 
@@ -172,8 +175,14 @@ public enum MenuBarLabelGeometry {
 
         for item in items {
             if cursor > 0 {
-                cursor += item.hasMark
-                    ? (showsPercentage ? markedMeterGapWithPercentage : markedMeterGapIconOnly) : gap
+                if item.continuesProvider {
+                    // P2: separate a numeral from the next vessel by more than its own 7pt gap.
+                    // Without numerals, clear the attention dot's 3pt overhang.
+                    cursor += showsPercentage ? 9 : 5
+                } else {
+                    cursor += item.hasMark
+                        ? (showsPercentage ? markedMeterGapWithPercentage : markedMeterGapIconOnly) : gap
+                }
             }
             // CA-MB1: the mark is measured in this pass, like the attention dot (PB5), so a
             // drawn mark can never fall outside the image.

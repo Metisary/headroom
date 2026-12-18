@@ -453,7 +453,7 @@ the request reads, so there is no second place to fall out of step, and that is 
 not a test. Never read the Keychain item or run `claude auth status` for identity.
 
 Each provider has a persisted primary selection. **Make Main** reorders the selected row to the
-top, refreshes only it, and immediately reroutes the menu bar, widgets, phone projection,
+top, refreshes only it, and immediately updates menu-bar order and ties, widgets, phone projection,
 capability recovery, and the never-signed-in timer exemption. A dangling primary pointer falls
 back to canonical order without writing defaults and is retained in case the row resurfaces.
 The popover still shows all accounts at the regular meter scale and the card list scrolls past
@@ -1030,12 +1030,24 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   - No API spend entry: `META_API_KEY` billing is a different allowance.
   - No plan label: the reply's `tier` is an id, not a name.
   - No default-login identity (see the table above).
-- **The menu bar sloshes and prints its first live reading (Oct 2026).** A pill's liquid surface travels
-  while its provider's main account is being probed, timer polls included
-  (`UsageStore.menuBarUpdatingProviders` → `MenuBarSlosh` → `VesselGlyph` wave frames). The
-  level never moves and the numeral still hard-cuts (M10A); a pill finishes its wave before
-  going flat. A pending main shows a 3×6 halftone ghost; its first live reading prints in
-  four frames at 10fps, while stale results and main-account switches never print (KTD13).
+- **Multiple accounts in the Mac menu bar (P2).** Settings › Menu Bar shows the choice when
+  any provider has at least two non-remembered display rows. `MenuBarAccountResolver` in
+  `Engine/DisplayAccounts.swift` reads the merged display list, main first, through
+  `appDisplaySnapshot(for:)`. It skips remembered, pending and permanently failed accounts,
+  and unavailable or non-finite limits. Transient failures keep their valid numbers.
+  Each account contributes its chosen limit by `persistentID` or its own closest limit.
+  Average (default) and Best account use only matches when any exist. Average rounds the
+  mean remaining once before converting to Used. Best account breaks ties in display order.
+  Main account only follows the display primary. One pill each reserves one slot per chosen
+  provider, even a neutral one, then assigns spare slots in provider order up to six pills.
+  The automatic summary compares providers using Best account in place of One pill each.
+  `Preferences.menuBarAccountMode` stays on the Mac and never triggers phone export.
+  The phone strip and widgets still show the main account.
+- **The menu bar sloshes and prints its first live reading.** Each `MenuBarMeter` identifies a
+  provider or an individual account. Probing a contributor moves that pill, including probes
+  of a login merged into the displayed account. A pending pill shows a 3×6 halftone ghost.
+  Its first live result prints in four frames at 10fps. Stale readings and changes of source
+  never start a print. The level stays fixed and the numeral still hard-cuts (M10A).
   Reduce Motion keeps the wave flat and blends ghost to solid uniformly. Settings previews
   use the same ghost image path with motion disabled. Keep this label one rasterized Image:
   nesting `LoadingTimeline` in `MenuBarExtra` reproduced an endless status-button update loop
@@ -1056,11 +1068,10 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   pills only; unset, it is on for two or more pills and off for one (`MenuBarMarksPolicy`). The
   preference is Mac-only: `UsageStore.setShowMenuBarMarks` never calls
   `exportPhoneSyncSnapshot()`, and no phone, widget or companion projection reads it. In the
-  popover, the account whose reading feeds a pill carries a small vessel glyph (CA-MB3;
-  `MenuBarPillSource`, the display list's main account), which overturns L5D's "the first
-  account is the menu-bar account". A provider's only account carries it too (MB4, Nov 2026,
-  overturning CA-MB3's two-account minimum): providers can be left out of the menu bar. Every provider
-  with artwork gets a mark (all seven); Codex is re-cut on 1× bars (`openCodexPrompt`), and the
+  popover, `MenuBarPillSource` marks every account contributing to a visible figure with a
+  small vessel glyph, including a provider's only account. Each group draws one mark and
+  any attention dot on its first pill. Every provider with artwork gets a mark when enabled.
+  Codex is re-cut on 1× bars (`openCodexPrompt`), and the
   real menu bar look is still unaccepted (`BUGS.md`).
 - **Check-now (Oct 2026, iPhone parity U6) joins one full refresh.** `refreshAll()` keeps one
   in-flight full-refresh task (`fullRefreshStartedAt`); every other caller — popover, launch, a

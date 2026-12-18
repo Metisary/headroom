@@ -297,21 +297,25 @@ enum MenuBarLabelRenderer {
     ) -> MenuBarLabelRenderResult {
         let numeralFont = font(for: metrics)
         let visibleMeters = meters.isEmpty ? [MenuBarMeter(summary: .neutral, fill: nil)] : meters
-        let measured = visibleMeters.map { meter -> (meter: MenuBarMeter, textSize: NSSize?, mark: NSImage?) in
+        let measured = visibleMeters.enumerated().map { index, meter in
+            let continuesProvider = index > 0 && meter.providerID != nil
+                && meter.providerID == visibleMeters[index - 1].providerID
             // CA-MB1/CA-MB2 (KTD7): the automatic summary is marked whatever `showsMarks`
             // says; a provider with no artwork reserves no box.
-            let mark = meter.showsMark(explicitPillsMarked: showsMarks)
+            let mark = !continuesProvider && meter.showsMark(explicitPillsMarked: showsMarks)
                 ? meter.providerID.flatMap { BrandIconImage.vector(for: $0, isDark: palette.isDarkMenuBar) }
                 : nil
-            guard showsPercentage, !meter.summary.isNeutral else { return (meter, nil, mark) }
-            return (meter, (meter.summary.text as NSString).size(withAttributes: [.font: numeralFont]), mark)
+            let textSize = showsPercentage && !meter.summary.isNeutral
+                ? (meter.summary.text as NSString).size(withAttributes: [.font: numeralFont]) : nil
+            return (meter: meter, textSize: textSize, mark: mark, continuesProvider: continuesProvider)
         }
         let layout = MenuBarLabelGeometry.layout(
             items: measured.map {
                 MenuBarLabelGeometry.Item(
                     textWidth: $0.textSize.map { Double(ceil($0.width)) },
                     needsAttention: $0.meter.summary.needsAttention,
-                    hasMark: $0.mark != nil
+                    hasMark: $0.mark != nil,
+                    continuesProvider: $0.continuesProvider
                 )
             },
             showsPercentage: showsPercentage,

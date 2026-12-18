@@ -275,3 +275,77 @@ import HeadroomCore
         #expect(!result.tooltip.contains("sign-in"))
     }
 }
+
+@MainActor
+@Suite(.sharedAppState)
+struct MenuBarAccountRenderTests {
+    private func store(accountCount: Int, defaults: UserDefaults) async -> UsageStore {
+        let prefs = Preferences(defaults: defaults)
+        prefs.menuBarFillSource = .codex
+        let accounts = Array([
+            ProviderAccount.builtIn(for: .codex),
+            ProviderAccount(id: AccountID("work"), providerID: .codex, label: "Work"),
+            ProviderAccount(id: AccountID("side"), providerID: .codex, label: "Side"),
+        ].prefix(accountCount))
+        let providers = zip(accounts, [100.0, 64, 28]).map { account, used in
+            let window = UsageWindow(kind: .weekly, utilization: used, resetsAt: Date.distantFuture)
+            let snapshot = UsageSnapshot(providerID: .codex, windows: [window], planLabel: nil,
+                                         capturedAt: Date(), freshness: .live)
+            return DemoUsageProvider(id: .codex, displayName: "Codex", snapshot: snapshot, accountID: account.id)
+        }
+        let store = UsageStore(providers: providers, preferences: prefs, accounts: accounts)
+        await store.refreshAll()
+        return store
+    }
+
+    @Test func accountModesUseTheSameValuesInTheImageTooltipAndVoiceOver() async throws {
+        // Set TEST_RUNNER_HEADROOM_MENU_SHOTS to an existing folder to keep the 2× label PNGs.
+        let output = ProcessInfo.processInfo.environment["HEADROOM_MENU_SHOTS"]
+        for count in 1...3 {
+            let suite = "headroom.menu-bar-render.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let store = await store(accountCount: count, defaults: defaults)
+            for dark in [false, true] {
+                let palette = MenuBarPalette(isDarkMenuBar: dark)
+                var singleDigest: String?
+                for mode in MenuBarAccountMode.allCases {
+                    store.setMenuBarAccountMode(mode)
+                    let meters = store.menuBarMeters
+                    let result = MenuBarLabelRenderer.render(meters: meters, showsPercentage: true,
+                                                              palette: palette, showsMarks: store.menuBarShowsMarks)
+                    #expect(result.accessibilityLabel == result.tooltip)
+                    let bitmap = try MenuBarMarkRenderTests.bitmap(result.image, scale: 2)
+                    if count == 1 {
+                        let digest = MenuBarMarkRenderTests.digest(bitmap)
+                        if let singleDigest { #expect(digest == singleDigest) }
+                        singleDigest = digest
+                        #expect(result.tooltip == "Codex weekly, 0% left")
+                    } else {
+                        switch mode {
+                        case .average:
+                            let mean = count == 2 ? 18 : 36
+                            #expect(result.tooltip == "Codex weekly, average of \(count) accounts, \(mean)% left")
+                        case .best:
+                            let best = count == 2 ? "Work, 36%" : "Side, 72%"
+                            #expect(result.tooltip == "Codex weekly, best account, \(best) left")
+                        case .each:
+                            let titles = ["Codex weekly, Main, 0% left", "Codex weekly, Work, 36% left",
+                                          "Codex weekly, Side, 72% left"]
+                            #expect(result.tooltip == titles.prefix(count).joined(separator: "; "))
+                            let plain = MenuBarLabelRenderer.render(meters: meters, showsPercentage: true, palette: palette)
+                            #expect(result.image.size.width - plain.image.size.width == 16)
+                        case .main:
+                            #expect(result.tooltip == "Codex weekly, Main, 0% left")
+                        }
+                    }
+                    if let output {
+                        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                        let file = "\(count)-\(mode.rawValue)-\(dark ? "dark" : "light").png"
+                        try png.write(to: URL(fileURLWithPath: output).appendingPathComponent(file))
+                    }
+                }
+            }
+        }
+    }
+}

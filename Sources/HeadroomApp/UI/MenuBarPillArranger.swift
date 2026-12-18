@@ -826,8 +826,8 @@ private extension PillShelfPart {
 // MARK: - Card parts
 
 /// PS2 (2026-09-23): what a card's pill shows, as a small borderless menu under the provider
-/// name. It lists the limits the provider's main account reports, each with its current value
-/// and reset, then Closest to limit. A provider with one limit (Grok) has nothing to choose,
+/// name. It lists the limits reported across accounts, then Closest to limit.
+/// Only a single reading can supply a reset. A provider with one limit (Grok) has nothing to choose,
 /// so its card shows that limit as plain text.
 struct PillValueMenu: View {
     let store: UsageStore
@@ -901,8 +901,15 @@ struct PillValueMenu: View {
     /// the tooltip says why.
     private var label: String {
         if selection == .closest { return "Closest" }
+        if fallsBackToMixedLimits { return "Closest" }
         if let resolved, !selection.matches(resolved) { return resolved.displayName }
         return selection.title
+    }
+
+    private var fallsBackToMixedLimits: Bool {
+        guard resolved == nil, selection != .closest else { return false }
+        let pills = store.menuBarPills(for: id)
+        return pills.contains { $0.remaining != nil } && !pills.contains { $0.kind.map(selection.matches) == true }
     }
 
     /// What VoiceOver hears: the limit the pill actually shows, as the visible label does,
@@ -912,6 +919,7 @@ struct PillValueMenu: View {
             return resolved.map { "Closest to limit, now \($0.spokenName)" } ?? "Closest to limit"
         }
         let chosen = selection.kind?.spokenName ?? selection.title
+        if fallsBackToMixedLimits { return "Closest to limit, while \(chosen) isn’t reported" }
         if let resolved, !selection.matches(resolved) {
             return "\(resolved.spokenName), while \(chosen) isn’t reported"
         }
@@ -937,14 +945,26 @@ struct PillValueMenu: View {
         guard let window = option.window else { return "Not in the latest usage" }
         if window.freshness.isUnavailable { return "Not available right now" }
         let mode = store.usagePercentageMode
-        // KTD6.2: the popover row's integer, not a second rounding of the raw window.
-        guard let percentage = mode.displayedPercentage(for: window) else { return "Not available right now" }
-        let reset = Countdown.resetText(for: window, now: .now)
-        return "\(percentage)% \(mode.term) · \(reset)"
+        let pills = store.menuBarPills(for: id, choice: option.choice).filter { pill in
+            pill.kind.map(option.choice.matches) == true
+        }
+        guard let pill = pills.first, let percentage = pill.percentage(mode) else {
+            return "Not reported by the main account"
+        }
+        if pills.count > 1 { return "\(pills.count) accounts" }
+        let value = "\(percentage)% \(mode.term)"
+        if let single = pill.singleWindow {
+            return "\(value) · \(Countdown.resetText(for: single, now: .now))"
+        }
+        return "\(value) · average of \(pill.contributors.count) accounts"
     }
 
     private var closestDetail: String? {
-        resolved.map { "Now \($0.displayName)" }
+        if let kind = store.resolvedMenuBarWindowKind(for: id, choice: .closest) {
+            return "Now \(kind.displayName)"
+        }
+        return store.menuBarPills(for: id, choice: .closest).first?.remaining == nil
+            ? nil : "Different limits across accounts"
     }
 }
 

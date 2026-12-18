@@ -315,6 +315,14 @@ struct MenuBarPillSourceTests {
         #expect(!flagged(meters, key: claudeWork))
     }
 
+    @Test func averageMarksBothContributorsAndBestMarksOnlyTheWinner() {
+        let summary = meter(.claude).summary
+        let average = MenuBarMeter(summary: summary, fill: 0.18, contributors: [claudeMain, claudeWork])
+        let best = MenuBarMeter(summary: summary, fill: 0.36, contributors: [claudeWork])
+        #expect(MenuBarPillSource.sourceKeys(meters: [average]) == [claudeMain, claudeWork])
+        #expect(MenuBarPillSource.sourceKeys(meters: [best]) == [claudeWork])
+    }
+
     @Test func withClaudeOutOfTheMenuBarNoClaudeAccountIsFlagged() {
         let meters = [meter(.codex)]
         #expect(!flagged(meters, key: claudeMain))

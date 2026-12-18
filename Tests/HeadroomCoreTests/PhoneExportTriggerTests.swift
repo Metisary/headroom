@@ -399,6 +399,17 @@ struct PhoneExportTriggerTests {
         #expect(f.preferences.showMenuBarMarks == true)
     }
 
+    @Test func changingMenuBarAccountsNeverExportsToThePhone() async {
+        let (f, _) = fixture()
+        await f.store.refreshAll()
+        let before = f.phone.captures.count
+        for mode in MenuBarAccountMode.allCases {
+            f.store.setMenuBarAccountMode(mode)
+            #expect(f.preferences.menuBarAccountMode == mode)
+        }
+        #expect(f.phone.captures.count == before)
+    }
+
     /// KTD9 amended (Nov 2026): "Use email as account name" changes the phone's titles, so
     /// toggling it exports, and the changed titles are a structural change that forces the
     /// publisher's immediate flush (KTD8). A newly captured email reaches the phone the same

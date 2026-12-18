@@ -815,8 +815,8 @@ public final class UsageStore {
 
     /// The window the pill currently renders after availability fallback. Settings compares
     /// it with the choice so a provider dropping a limit is never silent.
-    public func resolvedMenuBarWindowKind(for id: ProviderID) -> WindowKind? {
-        let pills = menuBarPills(for: id)
+    public func resolvedMenuBarWindowKind(for id: ProviderID, choice: MenuBarWindowChoice? = nil) -> WindowKind? {
+        let pills = menuBarPills(for: id, choice: choice)
         guard let kind = pills.first?.kind, pills.allSatisfy({ $0.kind?.persistentID == kind.persistentID })
         else { return nil }
         return kind
@@ -851,9 +851,10 @@ public final class UsageStore {
     }
 
     private func menuBarResolver(for id: ProviderID) -> MenuBarAccountResolver {
-        MenuBarAccountResolver(display: displayProjection(for: id)) { key in
-            appDisplaySnapshot(for: key)
-        }
+        // A disabled shelf card must not keep displaying a number after polling stops.
+        let display = providerOrder.contains(id) ? displayProjection(for: id)
+            : DisplayAccountsResolver.resolve(providerID: id, engine: [], remembered: [])
+        return MenuBarAccountResolver(display: display) { key in appDisplaySnapshot(for: key) }
     }
 
     public func menuBarPills(for id: ProviderID, choice: MenuBarWindowChoice? = nil) -> [MenuBarPill] {
@@ -1651,7 +1652,8 @@ public final class UsageStore {
         let severity = pill.singleWindow.flatMap { UsageMeterReading(window: $0).severity }
             ?? pill.remaining.map { UsageSeverity(percentRemaining: $0.rounded()) } ?? .healthy
         let name = displayNames[id] ?? id.raw
-        let term = pill.kind?.menuBarTerm ?? (value == nil ? menuBarWindowChoice(for: id).menuBarTerm : "closest to limit")
+        let term = pill.kind?.menuBarTerm
+            ?? (value == nil ? menuBarWindowChoice(for: id) : .closest).menuBarTerm
         var detail = "\(name) \(term)"
         if pill.contributors.count > 1 {
             detail += ", average of \(pill.contributors.count) accounts"
@@ -1670,9 +1672,9 @@ public final class UsageStore {
         return MenuBarMeter(summary: summary, fill: automatic ? nil : value.map { $0 / 100 },
                             awaitingFirstReading: pill.awaitingFirstReading, isLiveReading: pill.isLiveReading,
                             isAutomaticSummary: automatic, id: automatic ? .automatic : pill.id,
-                            contributors: pill.contributors, sources: pill.sources, refreshKeys: refreshKeys(for: automaticSources ?? pill.sources))
+                            contributors: pill.contributors, sources: pill.sources,
+                            refreshKeys: refreshKeys(for: automaticSources ?? pill.sources))
     }
-
 }
 
 private extension Array where Element: Hashable {

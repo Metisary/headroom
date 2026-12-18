@@ -206,7 +206,7 @@ public struct MenuBarPill: Equatable, Sendable {
     public let needsAttention: Bool
     public let awaitingFirstReading: Bool
     let sources: [AccountKey]
-    let singleWindow: UsageWindow?
+    public let singleWindow: UsageWindow?
 
     /// Keep the KTD6.2 display contract for an individual window. For a mean, round
     /// remaining once before taking the complement so Left and Used add up to 100.
@@ -226,7 +226,6 @@ public struct MenuBarAccountResolver {
     private struct Account {
         let key: AccountKey
         let snapshot: UsageSnapshot
-        let windows: [UsageWindow]
     }
 
     private struct Reading {
@@ -245,12 +244,19 @@ public struct MenuBarAccountResolver {
             let main = rows.remove(at: index)
             rows.insert(main, at: 0)
         }
-        accounts = rows.map { row in
-            let snapshot = snapshot(row.key)
-            let windows = DisplayMergePlanner.isReadable(snapshot.freshness)
-                ? snapshot.windows.filter { !$0.freshness.isUnavailable && $0.utilization.isFinite } : []
-            return Account(key: row.key, snapshot: snapshot, windows: windows)
-        }
+        accounts = rows.map { Account(key: $0.key, snapshot: snapshot($0.key)) }
+    }
+
+    private static func usableWindows(in snapshot: UsageSnapshot) -> [UsageWindow] {
+        guard DisplayMergePlanner.isReadable(snapshot.freshness) else { return [] }
+        return snapshot.windows.filter { !$0.freshness.isUnavailable && $0.utilization.isFinite }
+    }
+
+    /// The Settings removal animation drains the same individual limit as the menu bar.
+    public static func window(in snapshot: UsageSnapshot, choice: MenuBarWindowChoice) -> UsageWindow? {
+        let windows = usableWindows(in: snapshot)
+        return windows.first(where: { choice.matches($0.kind) })
+            ?? windows.min(by: { $0.percentRemaining < $1.percentRemaining })
     }
 
     var hasPending: Bool { accounts.contains { $0.snapshot.freshness == .pending } }
@@ -258,12 +264,13 @@ public struct MenuBarAccountResolver {
 
     var windows: [UsageWindow] {
         var seen = Set<String>()
-        let union = accounts.flatMap(\.windows).filter { seen.insert($0.kind.persistentID).inserted }
+        let union = accounts.flatMap { Self.usableWindows(in: $0.snapshot) }
+            .filter { seen.insert($0.kind.persistentID).inserted }
         return accounts.first?.snapshot.replacingWindows(union).fiveHourFirst().windows ?? []
     }
 
     func unavailableWindow(for choice: MenuBarWindowChoice) -> UsageWindow? {
-        accounts.lazy.filter { !$0.windows.isEmpty }.flatMap(\.snapshot.windows)
+        accounts.lazy.filter { !Self.usableWindows(in: $0.snapshot).isEmpty }.flatMap(\.snapshot.windows)
             .first { choice.matches($0.kind) && $0.freshness.isUnavailable }
     }
 
@@ -275,9 +282,9 @@ public struct MenuBarAccountResolver {
         let separate = mode == .each && hasMultipleAccounts
         let candidates = mode == .main ? accounts.prefix(1) : accounts[...]
         var readings = candidates.compactMap { account -> Reading? in
-            guard let window = account.windows.first(where: { choice.matches($0.kind) })
-                ?? account.windows.min(by: { $0.percentRemaining < $1.percentRemaining }) else { return nil }
-            return Reading(key: account.key, window: window, live: account.snapshot.freshness == .live)
+            guard let window = Self.window(in: account.snapshot, choice: choice) else { return nil }
+            return Reading(key: account.key, window: window,
+                           live: account.snapshot.freshness == .live && window.freshness.isLive)
         }
         if mode == .average || mode == .best {
             let matches = readings.filter { choice.matches($0.window.kind) }
@@ -290,8 +297,9 @@ public struct MenuBarAccountResolver {
         guard !readings.isEmpty else {
             let pending = candidates.filter { $0.snapshot.freshness == .pending }.map(\.key)
             let sources = pending.isEmpty ? candidates.map(\.key) : pending
-            return [MenuBarPill(id: separate ? sources.first.map(MenuBarPillID.account) ?? .provider(providerID) : .provider(providerID),
-                                providerID: providerID, remaining: nil, kind: nil, contributors: [],
+            let accountID = separate ? sources.first.map(MenuBarPillID.account) : nil
+            return [MenuBarPill(id: accountID ?? .provider(providerID), providerID: providerID,
+                                remaining: nil, kind: nil, contributors: [],
                                 isLiveReading: false, needsAttention: attention, awaitingFirstReading: !pending.isEmpty,
                                 sources: sources, singleWindow: nil)]
         }

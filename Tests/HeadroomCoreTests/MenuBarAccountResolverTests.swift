@@ -103,6 +103,8 @@ struct MenuBarAccountResolverTests {
         let mixed = resolver(stale, snapshot([limit(59)])).pills(mode: .average, choice: .weekly)
         #expect(mixed.first?.remaining == 45)
         #expect(mixed.first?.isLiveReading == true)
+        let retained = resolver(snapshot([limit(31, freshness: .stale(observedAt: reset))]))
+        #expect(retained.pills(mode: .average, choice: .weekly).first?.isLiveReading == false)
     }
 
     @Test func unavailableAndNonFiniteLimitsCannotWinOrDiluteAverage() {
@@ -132,6 +134,40 @@ struct MenuBarAccountResolverTests {
         for mode in MenuBarAccountMode.allCases {
             #expect(source.pills(mode: mode, choice: .weekly) == mainOnly)
         }
+    }
+
+    @Test func failedAccountFlagsOnlyTheFirstVisiblePill() {
+        let third = ProviderAccount(id: AccountID("third"), providerID: .codex, label: "Third")
+        let display = DisplayAccountsResolver.resolve(providerID: .codex, engine: [main, work, third], remembered: [])
+        let source = MenuBarAccountResolver(display: display) { key in
+            key == main.key ? snapshot([limit(99)], .stale(.needsReauth("expired"))) : snapshot([limit(36)])
+        }
+        let each = source.pills(mode: .each, choice: .weekly)
+        #expect(each.map(\.contributors) == [[work.key], [third.key]])
+        #expect(each.map(\.needsAttention) == [true, false])
+    }
+
+    @MainActor @Test func sixPillsLeaveOneAccountOutAndOneProviderCard() async throws {
+        let suite = "headroom.menu-bar-cap.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = Preferences(defaults: defaults)
+        defaults.set("unknown", forKey: "menuBarAccountMode")
+        #expect(prefs.menuBarAccountMode == .average)
+        prefs.menuBarAccountMode = .each
+        prefs.menuBarFillSource = .codex
+        let accounts = [main] + (1...6).map { ProviderAccount(id: AccountID("\($0)"), providerID: .codex, label: "\($0)") }
+        let providers = accounts.map {
+            DemoUsageProvider(id: .codex, displayName: "Codex", snapshot: snapshot([limit(38)]), accountID: $0.id)
+        }
+        let store = UsageStore(providers: providers, preferences: prefs, accounts: accounts)
+        await store.refreshAll()
+        #expect(store.menuBarMeters.count == 6)
+        #expect(store.selectedMenuBarProviders == [.codex])
+        #expect(store.hiddenMenuBarAccountCount == 1)
+        store.setMenuBarAccountMode(.average)
+        #expect(store.hiddenMenuBarAccountCount == 0)
+        #expect(store.menuBarMeters.first?.contributors.count == 7)
     }
 
     @Test func reserveEveryProviderBeforeFillingExtraSlotsInOrder() {

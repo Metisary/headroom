@@ -15,6 +15,21 @@ import Testing
     /// and 22pt at the standard 13.5pt medium monospaced digits.
     private let stripTextWidths: [Double] = [31, 31, 22]
 
+    @Test func accountGroupsKeepTheMarkAndAttentionDotClearOfTheNextVessel() {
+        for percentages in [true, false] {
+            let text: Double? = percentages ? 24 : nil
+            let items: [MenuBarLabelGeometry.Item] = [
+                .init(textWidth: text, needsAttention: true, hasMark: true),
+                .init(textWidth: text, needsAttention: false, continuesProvider: true),
+                .init(textWidth: text, needsAttention: false, hasMark: true),
+            ]
+            let layout = MenuBarLabelGeometry.layout(items: items, showsPercentage: percentages)
+            #expect(layout.placements.map(\.vesselX) == (percentages ? [16, 67, 137] : [16, 32, 67]))
+            #expect(layout.placements.map(\.markX) == (percentages ? [0, nil, 121] : [0, nil, 51]))
+            #expect(layout.imageWidth == (percentages ? 179 : 78))
+        }
+    }
+
     @Test func theTrailingAttentionDotFitsInsideTheMeasuredWidth() {
         let layout = MenuBarLabelGeometry.layout(
             items: [item(attention: true)],

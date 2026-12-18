@@ -351,8 +351,27 @@ struct MenuBarSettingsPane: View {
                     // Pills" over an "In your menu bar" group label was two headings stacked
                     // with nothing between them.
                     SettingsTile("In your menu bar") {
+                        if store.hasMultipleMenuBarAccounts {
+                            ResponsiveControlRow(label: "Multiple accounts") {
+                                Picker("Multiple accounts", selection: Binding(
+                                    get: { store.menuBarAccountMode }, set: { store.setMenuBarAccountMode($0) }
+                                )) {
+                                    Text("Average").tag(MenuBarAccountMode.average)
+                                    Text("Best account").tag(MenuBarAccountMode.best)
+                                    Text("One pill each").tag(MenuBarAccountMode.each)
+                                    Text("Main account only").tag(MenuBarAccountMode.main)
+                                }
+                                .pickerStyle(.menu)
+                                .labelsHidden()
+                                .controlSize(.small)
+                            }
+                        }
                         arranger
-                        SettingsHelpText(text: "Uses each provider’s main account. Removing a pill keeps its account connected.")
+                        let hidden = store.hiddenMenuBarAccountCount
+                        if hidden > 0 {
+                            SettingsHelpText(text: "\(hidden) \(hidden == 1 ? "account" : "accounts") not shown. The menu bar holds up to \(UsageStore.maximumMenuBarPills) pills.")
+                        }
+                        SettingsHelpText(text: "Removing a pill keeps your accounts connected.")
                         if !isAuto {
                             // CA-S8: Title Case for a button, and no ellipsis: it acts at once.
                             SettingsInlineLink("Use Automatic Summary") {
@@ -383,7 +402,8 @@ struct MenuBarSettingsPane: View {
             HStack(alignment: .firstTextBaseline) {
                 SettingsGroupLabel("Menu bar preview")
                 Spacer(minLength: 8)
-                Text(store.menuBarFillSource == .auto ? "Automatic summary" : selected.count == 1 ? "1 pill" : "\(selected.count) pills")
+                let count = selected.isEmpty ? 0 : store.menuBarMeters.count
+                Text(isAuto ? "Automatic summary" : count == 1 ? "1 pill" : "\(count) pills")
                     .font(SettingsType.help)
                     .foregroundStyle(.secondary)
             }
@@ -494,7 +514,7 @@ struct MenuBarSettingsPane: View {
             VStack(alignment: .leading, spacing: SettingsMetrics.labelToControl) {
                 SettingsSwitchRow(title: "Show provider marks", isOn: marksBinding)
                     .disabled(isAuto)
-                SettingsHelpText(text: "Puts each provider’s logo before its pill. The automatic summary always shows the provider it follows.")
+                SettingsHelpText(text: "Shows each provider’s logo once, before its first pill. The automatic summary always shows the provider it follows.")
             }
             .padding(.top, SettingsMetrics.withinGroup)
         }
@@ -586,7 +606,10 @@ struct MenuBarSettingsPane: View {
     /// The menu bar well's own text when it holds no cards.
     private var menuBarMessage: (title: String?, detail: String)? {
         if isAuto {
-            return ("One automatic summary pill", "Follows whichever provider is closest to its limit.")
+            let detail = store.menuBarAccountMode == .each && store.hasMultipleMenuBarAccounts
+                ? "Follows the provider closest to its limit using each provider’s best account."
+                : "Follows whichever provider is closest to its limit."
+            return ("One automatic summary pill", detail)
         }
         if selected.isEmpty {
             return (nil, "Your pills’ providers are switched off. Drag one up from below, or turn one on in Accounts.")
