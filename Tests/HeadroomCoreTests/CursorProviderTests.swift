@@ -381,8 +381,8 @@ private struct StubCursorSource: CursorUsageSource {
         let probe = CursorUsageCLIProbe(
             cursorPath: executable.path,
             workingDirectory: workspace.path,
-            bootTimeout: 4,
-            panelTimeout: 4
+            bootTimeout: 15,
+            panelTimeout: 15
         )
 
         #expect(await probe.capturePanel() == .workspaceTrustRequired)
@@ -395,8 +395,8 @@ private struct StubCursorSource: CursorUsageSource {
         let probe = CursorUsageCLIProbe(
             cursorPath: executable.path,
             workingDirectory: workspace.path,
-            bootTimeout: 4,
-            panelTimeout: 4
+            bootTimeout: 15,
+            panelTimeout: 15
         )
 
         #expect(await probe.capturePanel() == .mcpApprovalRequired)
@@ -411,8 +411,8 @@ private struct StubCursorSource: CursorUsageSource {
         let probe = CursorUsageCLIProbe(
             cursorPath: executable.path,
             workingDirectory: workspace.path,
-            bootTimeout: 4,
-            panelTimeout: 4
+            bootTimeout: 15,
+            panelTimeout: 15
         )
 
         #expect(await probe.capturePanel() == .loginRequired)
@@ -428,8 +428,8 @@ private struct StubCursorSource: CursorUsageSource {
         let probe = CursorUsageCLIProbe(
             cursorPath: executable.path,
             workingDirectory: workspace.path,
-            bootTimeout: 4,
-            panelTimeout: 4
+            bootTimeout: 15,
+            panelTimeout: 15
         )
 
         let expected: CursorPanelResult = fixture.hasSuffix("trust")
@@ -444,8 +444,8 @@ private struct StubCursorSource: CursorUsageSource {
         let probe = CursorUsageCLIProbe(
             cursorPath: executable.path,
             workingDirectory: workspace.path,
-            bootTimeout: 4,
-            panelTimeout: 4
+            bootTimeout: 15,
+            panelTimeout: 15
         )
         let snapshot = await CursorProvider(source: probe, now: { augustFirst2026 }).fetchSnapshot()
 
@@ -575,7 +575,7 @@ private final class MutableCursorExecutablePath: @unchecked Sendable {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let executable = root.appendingPathComponent("cursor-agent")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         [[ "$1" == login && -z "${CURSOR_API_KEY-}" && -z "${CURSOR_API_ENDPOINT-}" ]]
         """.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)

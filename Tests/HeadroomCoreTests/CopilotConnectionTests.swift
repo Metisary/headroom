@@ -40,7 +40,7 @@ struct CopilotConnectionTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let executable = root.appendingPathComponent("copilot")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         [[ "$1" == login && -z "${COPILOT_HOME-}" && -z "${COPILOT_GITHUB_TOKEN-}" && -z "${GH_TOKEN-}" && -z "${GITHUB_TOKEN-}" ]]
         """.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)

@@ -374,7 +374,7 @@ import Testing
         let loginRan = directory.appendingPathComponent("login-ran")
         let stub = directory.appendingPathComponent("claude")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         if [[ "$1" == "auth" && "$2" == "status" ]]; then
           print -r -- '\(authStatusJSON)'
           exit 1

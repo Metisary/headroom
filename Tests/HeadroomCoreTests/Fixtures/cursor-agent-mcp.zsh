@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 if [[ "$1" == status ]]; then
   print -n '{"isAuthenticated":true}'
   exit 0

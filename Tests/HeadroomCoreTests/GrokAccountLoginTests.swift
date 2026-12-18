@@ -79,7 +79,7 @@ import Testing
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let executable = root.appendingPathComponent("grok")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         [[ "$1" == login && "${GROK_HOME-}" == "$EXPECTED_GROK_HOME" ]]
         """.write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
