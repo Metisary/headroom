@@ -31,6 +31,8 @@ struct StandardCardRecipeTests {
         let plain = reading([limit()])
         let named = plain.withAccountEmail("  me@example.org ")
         let numbered = ProviderAccount(id: AccountID("2"), providerID: .codex, label: "Account 2")
+        let same = ProviderAccount(id: .primary, providerID: .codex, label: "Codex")
+        #expect(recipe([(same, plain)]).heading.secondary == nil)
         #expect(recipe([(main, plain)]).heading.title == "Codex")
         #expect(recipe([(main, plain)]).heading.secondary == nil)
         #expect(recipe([(main, named)]).heading.secondary == "me@example.org")
@@ -94,7 +96,16 @@ struct StandardCardRecipeTests {
         }
         #expect(card(at: now).collapsed == [main.key, work.key])
         #expect(card(at: now).heading.percentage == 36)
+        #expect(card(at: now).heading.secondary == "2 accounts, 1 reading")
         #expect(card(at: now.addingTimeInterval(9000)).collapsed == [main.key])
+    }
+
+    @Test func spendHeadingSharesThePeriodOnlyWithPeriodAmounts() {
+        let mixed = StandardCardRecipe.spendHeading(kinds: [.balance, .periodSpend], period: "Dec")
+        #expect(mixed.title == "API spend")
+        #expect(mixed.secondary == "Dec")
+        #expect(mixed.percentage == nil)
+        #expect(StandardCardRecipe.spendHeading(kinds: [.balance], period: "Dec").secondary == nil)
     }
 
     @Test func staleResetSlotUsesTheWindowsOwnAgeOnlyWhenThereIsNoReset() {

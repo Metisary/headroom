@@ -11,6 +11,12 @@ public struct StandardCardRecipe: Equatable, Sendable {
         public var isDimmed = false
     }
 
+    public static let spendTitle = "API spend"
+
+    public static func spendHeading(kinds: [APISpendKind], period: String) -> Heading {
+        Heading(title: spendTitle, secondary: kinds.contains(.periodSpend) ? period : nil)
+    }
+
     public let heading: Heading
     public let collapsed: Set<AccountKey>
 
@@ -31,7 +37,8 @@ public struct StandardCardRecipe: Equatable, Sendable {
         guard rows.count > 1 else {
             if let row = rows.first {
                 let address = AccountEmail.normalized(snapshot(row.key).accountEmail)
-                let name = row.label == ProviderAccount.builtInDefaultLabel ? nil : row.label
+                let name = row.label == ProviderAccount.builtInDefaultLabel || row.label == providerName
+                    ? nil : row.label
                 header.secondary = useEmailAsName ? (address ?? name) : (name ?? address)
             }
             heading = header
@@ -44,7 +51,16 @@ public struct StandardCardRecipe: Equatable, Sendable {
             let resolver = MenuBarAccountResolver(display: display, snapshot: snapshot)
             if let pill = resolver.pills(mode: mode, choice: choice).first,
                let value = pill.percentage(percentageMode) {
-                let method = mode == .best ? "best" : "average"
+                let method: String
+                if mode == .best {
+                    method = "best"
+                } else if pill.contributors.count == 1 {
+                    method = "1 reading"
+                } else if pill.contributors.count < rows.count {
+                    method = "average of \(pill.contributors.count)"
+                } else {
+                    method = "average"
+                }
                 header.secondary = "\(rows.count) accounts, \(method)"
                 header.percentage = value
                 header.severity = pill.singleWindow.flatMap { UsageMeterReading(window: $0).severity }
