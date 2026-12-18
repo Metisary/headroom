@@ -363,7 +363,7 @@ struct ClaudeProviderTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let replacement = directory.appendingPathComponent("claude")
-        try Data("#!/bin/zsh\nprint 'Select login method'\n".utf8).write(to: replacement)
+        try Data("#!/bin/zsh -f\nprint 'Select login method'\n".utf8).write(to: replacement)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: replacement.path)
 
         let missing = directory.appendingPathComponent("moved-claude").path
@@ -397,7 +397,7 @@ struct ClaudeProviderTests {
         let executable = directory.appendingPathComponent("claude")
         let trace = directory.appendingPathComponent("trace")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "$*|${CLAUDE_CONFIG_DIR:-built-in}" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
@@ -450,7 +450,7 @@ struct ClaudeProviderTests {
         let executable = directory.appendingPathComponent("claude")
         let input = directory.appendingPathComponent("input")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         if [[ "$1" == "--version" ]]; then
           print '2.1.216 (Claude Code)'
           exit 0
@@ -469,7 +469,7 @@ struct ClaudeProviderTests {
         let result = await ClaudeUsageCLIProbe(
             locator: locator, workingDirectory: directory.path,
             environmentOverrides: ["HEADROOM_FIXTURE_BOOT": boot, "HEADROOM_FIXTURE_INPUT": input.path],
-            bootTimeout: 4, panelTimeout: 4
+            bootTimeout: 15, panelTimeout: 15
         ).capturePanel()
         #expect(result == expected)
         let received = (try? String(contentsOf: input, encoding: .utf8)) ?? ""
@@ -484,7 +484,7 @@ struct ClaudeProviderTests {
         let executable = directory.appendingPathComponent("claude")
         let trace = directory.appendingPathComponent("trace")
         try """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
@@ -501,7 +501,7 @@ struct ClaudeProviderTests {
         let result = await ClaudeUsageCLIProbe(
             locator: locator, workingDirectory: directory.path,
             environmentOverrides: ["HEADROOM_FIXTURE_TRACE": trace.path],
-            bootTimeout: 1, panelTimeout: 1
+            bootTimeout: 15, panelTimeout: 15
         ).capturePanel()
         #expect(result == .loginRequired)
         let commands = try String(contentsOf: trace, encoding: .utf8)

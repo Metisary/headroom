@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 # Cursor Agent 2026.09.28's signed-out TUI while `status` still reports signed in: no OSC 11
 # query, and any byte starts the browser login.
 if [[ "$1" == status ]]; then

@@ -109,7 +109,7 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func chromeOnboardingAfterAnUnparseablePrintReportIsAStartupQuestion() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.312 (Claude Code)'
@@ -143,7 +143,7 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func ptyFallbackLaunchesWithTheOptOutAndSkipsPromptHistory() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.216 (Claude Code)'
@@ -182,7 +182,7 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func unknownBootScreenIsFingerprintedWithoutItsText() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
@@ -237,7 +237,7 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func timedOutPrintRunIsRetriedOnceBeforeThePTY() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
@@ -246,7 +246,7 @@ struct ClaudeUsageCLIProbeTests {
         if [[ "$1" == "-p" ]]; then
           if [[ ! -e "$HEADROOM_FIXTURE_TRACE.slow" ]]; then
             : > "$HEADROOM_FIXTURE_TRACE.slow"
-            sleep 3
+            sleep 6
           fi
           print 'Current session: 10% used'
           print 'Current week (all models): 20% used'
@@ -256,7 +256,8 @@ struct ClaudeUsageCLIProbeTests {
         """)
         defer { fixture.remove() }
 
-        let (result, trace) = await fixture.probe(printTimeout: 1, printRetryTimeout: 10).captureWithTrace()
+        // 2s still forces a timeout; 1s under parallel load can kill before argv is traced.
+        let (result, trace) = await fixture.probe(printTimeout: 2, printRetryTimeout: 10).captureWithTrace()
 
         guard case .panel(let text, _) = result else {
             Issue.record("expected the retried print report, got \(result)"); return
@@ -275,7 +276,7 @@ struct ClaudeUsageCLIProbeTests {
         // `sleep` keeps the pipe's write end open after the CLI is killed, so this also
         // proves the read after a timeout cannot block on EOF.
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
@@ -284,14 +285,14 @@ struct ClaudeUsageCLIProbeTests {
         if [[ "$1" == "-p" ]]; then
           print 'Current session: 10% used'
           print 'Current week (all models): 20% used'
-          sleep 3
+          sleep 6
           exit 0
         fi
         print 'unexpected interactive launch'
         """)
         defer { fixture.remove() }
 
-        let (result, trace) = await fixture.probe(printTimeout: 1, printRetryTimeout: 10).captureWithTrace()
+        let (result, trace) = await fixture.probe(printTimeout: 2, printRetryTimeout: 10).captureWithTrace()
 
         guard case .panel(let text, _) = result else {
             Issue.record("expected the report printed before the hang, got \(result)"); return
@@ -319,14 +320,14 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func retryThatAlsoTimesOutFallsThroughToThePTY() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
           print '2.1.302 (Claude Code)'
           exit 0
         fi
         if [[ "$1" == "-p" ]]; then
-          sleep 3
+          sleep 6
           exit 0
         fi
         print 'Claude Code v2.1.302'
@@ -338,7 +339,7 @@ struct ClaudeUsageCLIProbeTests {
         """)
         defer { fixture.remove() }
 
-        let (result, trace) = await fixture.probe(printTimeout: 1, printRetryTimeout: 1).captureWithTrace()
+        let (result, trace) = await fixture.probe(printTimeout: 2, printRetryTimeout: 2).captureWithTrace()
 
         guard case .panel(let text, _) = result else {
             Issue.record("expected the PTY panel, got \(result)"); return
@@ -356,7 +357,7 @@ struct ClaudeUsageCLIProbeTests {
 
     @Test func unparseablePTYPanelIsNamedInTheTraceButStillReachesTheProvider() async throws {
         let fixture = try FakeClaude(script: """
-        #!/bin/zsh
+        #!/bin/zsh -f
         if [[ "$1" == "--version" ]]; then
           print '2.1.216 (Claude Code)'
           exit 0
@@ -411,8 +412,9 @@ private struct FakeClaude {
             workingDirectory: directory.path,
             environmentOverrides: ["HEADROOM_FIXTURE_TRACE": trace.path]
                 .merging(extraEnvironment) { current, _ in current },
-            bootTimeout: 4,
-            panelTimeout: 4,
+            // Ready paths return as soon as the fake CLI prints; headroom under parallel load.
+            bootTimeout: 15,
+            panelTimeout: 15,
             printTimeout: printTimeout,
             printRetryTimeout: printRetryTimeout
         )
