@@ -22,16 +22,50 @@ case "${CONFIG_INPUT}" in
 esac
 
 APP="Headroom.app"
-DERIVED_DATA=".xcode-derived"
+# project.yml hard-codes this Sparkle path; keep unpacking here even when
+# DerivedData moves outside a Git worktree (DevKit's xcodebuild shim refuses
+# -derivedDataPath inside worktrees).
+SPARKLE_ROOT=".xcode-derived"
+SPARKLE_VERSION="2.9.4"
+SPARKLE_ARTIFACT_ZIP="${SPARKLE_ROOT}/SourcePackages/artifacts/sparkle/Sparkle-for-Swift-Package-Manager.zip"
+SPARKLE_ARTIFACT_DIR="${SPARKLE_ROOT}/SourcePackages/artifacts/sparkle/Sparkle"
+SPARKLE_ARTIFACT_URL="https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-for-Swift-Package-Manager.zip"
+
+# Resolve xcodebuild DerivedData. Default stays .xcode-derived for ordinary
+# clones; linked worktrees use AGENT_JOB_DIR / scratch (same layout as DevKit's
+# agent-bin/xcodebuild). HEADROOM_DERIVED_DATA always wins.
+resolve_derived_data() {
+  if [[ -n "${HEADROOM_DERIVED_DATA:-}" ]]; then
+    printf '%s\n' "${HEADROOM_DERIVED_DATA}"
+    return
+  fi
+
+  local toplevel scratch suffix job
+  toplevel="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  # Linked worktrees have a .git file; ordinary clones keep .git as a directory.
+  if [[ -z "${toplevel}" || ! -f "${toplevel}/.git" ]]; then
+    printf '%s\n' "${SPARKLE_ROOT}"
+    return
+  fi
+
+  if [[ -n "${AGENT_JOB_DIR:-}" ]]; then
+    printf '%s\n' "${AGENT_JOB_DIR%/}/DerivedData"
+    return
+  fi
+
+  scratch="${AGENT_SCRATCH_ROOT:-${HOME}/Metisary/Enviroment/scratch}"
+  # Match DevKit scripts/agent-bin/xcodebuild: sha1(resolved root)[:8].
+  suffix="$(printf '%s' "$(cd "${toplevel}" && pwd -P)" | shasum -a 1 | cut -c1-8)"
+  job="${scratch}/xcode/$(basename "${toplevel}")-${suffix}"
+  printf '%s\n' "${job}/DerivedData"
+}
+
+DERIVED_DATA="$(resolve_derived_data)"
 BUILT_APP="${DERIVED_DATA}/Build/Products/${XCODE_CONFIG}/Headroom.app"
 WIDGET_APPEX="${APP}/Contents/PlugIns/HeadroomWidgets.appex"
 SIGNING_DIR="${DERIVED_DATA}/Signing"
 APP_ENTITLEMENTS="${SIGNING_DIR}/HeadroomApp.entitlements"
 WIDGET_ENTITLEMENTS="${SIGNING_DIR}/HeadroomWidgets.entitlements"
-SPARKLE_VERSION="2.9.4"
-SPARKLE_ARTIFACT_ZIP="${DERIVED_DATA}/SourcePackages/artifacts/sparkle/Sparkle-for-Swift-Package-Manager.zip"
-SPARKLE_ARTIFACT_DIR="${DERIVED_DATA}/SourcePackages/artifacts/sparkle/Sparkle"
-SPARKLE_ARTIFACT_URL="https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-for-Swift-Package-Manager.zip"
 HEADROOM_CODESIGN_IDENTITY="${HEADROOM_CODESIGN_IDENTITY:-}"
 HEADROOM_CODESIGN_OPTIONS="${HEADROOM_CODESIGN_OPTIONS:---timestamp=none}"
 HEADROOM_APP_GROUP_IDENTIFIER="${HEADROOM_APP_GROUP_IDENTIFIER:-group.com.kylezantos.headroom}"
@@ -274,7 +308,7 @@ if [[ "${DEPS_ONLY}" == "1" ]]; then
   prepare_sparkle_artifact
   echo "✓ Sparkle ${SPARKLE_VERSION} ready at ${SPARKLE_ARTIFACT_DIR}/Sparkle.xcframework"
   echo "  Run tests with: xcodebuild -project Headroom.xcodeproj -scheme HeadroomAppTests \\"
-  echo "    -destination 'platform=macOS' -derivedDataPath ./${DERIVED_DATA} test"
+  echo "    -destination 'platform=macOS' -derivedDataPath ${DERIVED_DATA} test"
   exit 0
 fi
 
@@ -301,6 +335,8 @@ echo "→ xcodegen generate"
 xcodegen generate
 
 echo "→ xcodebuild Headroom (${XCODE_CONFIG}, unsigned product)"
+echo "  derivedDataPath: ${DERIVED_DATA}"
+mkdir -p "${DERIVED_DATA}"
 xcodebuild \
   -project Headroom.xcodeproj \
   -scheme Headroom \
