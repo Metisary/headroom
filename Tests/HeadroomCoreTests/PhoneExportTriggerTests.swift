@@ -12,9 +12,7 @@ struct PhoneExportTriggerTests {
     private let reset = Date(timeIntervalSince1970: 3_000_000)
 
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.phone-triggers.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

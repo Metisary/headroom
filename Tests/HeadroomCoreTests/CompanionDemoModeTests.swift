@@ -4,10 +4,7 @@ import Testing
 
 struct CompanionDemoModeTests {
     @Test func defaultsToDisabledAndPersistsOnlyTheDemoFlag() throws {
-        let suiteName = "CompanionDemoModeTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = CompanionDemoModeStore(defaults: defaults)
         let cache = WidgetSnapshotCache(defaults: defaults)
         let realEnvelope = WidgetSnapshotEnvelope.disabled(
@@ -37,20 +34,14 @@ struct CompanionDemoModeTests {
     }
 
     @Test func variantDefaultsToFull() throws {
-        let suiteName = "CompanionDemoModeTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = CompanionDemoModeStore(defaults: defaults)
 
         #expect(store.variant == "full")
     }
 
     @Test func variantPersistsAndRoundTrips() throws {
-        let suiteName = "CompanionDemoModeTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = CompanionDemoModeStore(defaults: defaults)
 
         #expect(store.setVariant("heavy") == .changed)
@@ -71,11 +62,8 @@ struct CompanionDemoModeTests {
 
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func isolatedDefaults() throws -> (UserDefaults, String) {
-        let suiteName = "CompanionDemoModeTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        return (defaults, suiteName)
+    private func isolatedDefaults() throws -> UserDefaults {
+        UserDefaults.makeEphemeral()
     }
 
     private func store(_ defaults: UserDefaults?, clock: DemoReplayClock) -> CompanionDemoModeStore {
@@ -83,8 +71,7 @@ struct CompanionDemoModeTests {
     }
 
     @Test func selectedVariantParsesTheStoredTokenAndDefaultsToMultiAccount() throws {
-        let (defaults, suite) = try isolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try isolatedDefaults()
         let store = CompanionDemoModeStore(defaults: defaults)
         #expect(store.selectedVariant == .multiAccount)
         defaults.set("full", forKey: CompanionDemoModeStore.variantKey)
@@ -96,8 +83,7 @@ struct CompanionDemoModeTests {
     }
 
     @Test func screenshotPresentationIsItsOwnFlag() throws {
-        let (defaults, suite) = try isolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try isolatedDefaults()
         let store = CompanionDemoModeStore(defaults: defaults)
         #expect(!store.isScreenshotPresentation)
         #expect(store.setScreenshotPresentation(true) == .changed)
@@ -109,8 +95,7 @@ struct CompanionDemoModeTests {
     }
 
     @Test func activationAndVariantFollowLaunchThenStore() throws {
-        let (defaults, suite) = try isolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try isolatedDefaults()
         let store = CompanionDemoModeStore(defaults: defaults)
         let plain = CompanionDemoLaunchOptions.parse(["Headroom"])
         let screenshot = CompanionDemoLaunchOptions.parse(["Headroom", "--demo", "--demo-variant", "paused"])
@@ -127,8 +112,7 @@ struct CompanionDemoModeTests {
     /// bundled data, and a full demo pull replays the receipt sequence, without one KVS read
     /// or write, one cache file touched, one scope check, or one demo preference written.
     @Test func demoLoadAndPullNeverTouchICloudOrAnyCache() async throws {
-        let (defaults, suite) = try isolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try isolatedDefaults()
         let clock = DemoReplayClock(Self.start)
         let demo = store(defaults, clock: clock)
         demo.setEnabled(true)
@@ -157,8 +141,7 @@ struct CompanionDemoModeTests {
     }
 
     @Test func loaderSeamIsInertWhenDemoIsOff() throws {
-        let (defaults, suite) = try isolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try isolatedDefaults()
         let seam = CompanionDemoModeStore(defaults: defaults).loaderSeam(launch: .parse(["Headroom"]))
         #expect(seam() == nil)
         let launched = CompanionDemoModeStore(defaults: defaults, now: { Self.start })

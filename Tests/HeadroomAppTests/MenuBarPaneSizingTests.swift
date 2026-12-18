@@ -12,10 +12,7 @@ import HeadroomCore
 @Suite(.sharedAppState)
 struct MenuBarPaneSizingTests {
     @Test func theMenuBarPaneDemandsNoMinimumHeight() {
-        let suiteName = "co.zantos.headroom.menu-bar-sizing.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = UsageStore(
             providers: [
                 DemoUsageProvider(id: .claude, displayName: "Claude", snapshot: DemoFixture.claudeSnapshot),
@@ -34,10 +31,7 @@ struct MenuBarPaneSizingTests {
     /// still demand no height at the zero-width proposal, and at the minimum window it must
     /// leave the arranger's scroll view room below the pinned tile.
     @Test func theMenuBarPaneFitsWithMarksAndPercentagesOn() {
-        let suiteName = "co.zantos.headroom.menu-bar-sizing-marks.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         // Every subscription on, so every provider can take a pill (Antigravity is off by default).
         let preferences = Preferences(defaults: defaults)
         for surface in UsageSurface.allCases { preferences.setSurfaceEnabled(true, for: surface) }

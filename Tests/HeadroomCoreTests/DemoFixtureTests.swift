@@ -419,9 +419,7 @@ struct DemoFixtureTests {
         _ scenario: DemoFixture.MultiAccountScenario
     ) -> (store: UsageStore, records: DemoDefaultLoginRecordStore) {
         let fixture = DemoFixture.multiFixture(for: scenario)
-        let suite = "headroom.demo-fixture.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let records = fixture.makeDefaultLoginRecordStore()
         let store = UsageStore(
             providers: fixture.providers,

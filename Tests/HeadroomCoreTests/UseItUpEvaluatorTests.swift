@@ -18,9 +18,7 @@ struct UseItUpEvaluatorTests {
     private let cursor = AccountKey(providerID: .cursor, accountID: .primary)
 
     private func freshLedger() -> UseItUpLedger {
-        let suite = "headroom.use-it-up.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return UseItUpLedger(defaults: defaults)
     }
 
@@ -401,9 +399,7 @@ struct UseItUpEvaluatorTests {
     // MARK: - Ledger
 
     @Test func ledgerSurvivesANewInstance() {
-        let suite = "headroom.use-it-up.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let snap = snapshot(.claude, [window(left: 80, resetsIn: 23 * hour)])
         apply(evaluate(snap, ledger: UseItUpLedger(defaults: defaults)), to: UseItUpLedger(defaults: defaults))
         #expect(evaluate(snap, ledger: UseItUpLedger(defaults: defaults)).isEmpty)
@@ -453,9 +449,7 @@ struct UseItUpEvaluatorTests {
     }
 
     @Test func corruptLedgerReadsAsEmpty() {
-        let suite = "headroom.use-it-up.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         defaults.set(Data("nope".utf8), forKey: "useItUpLedger.v1")
         #expect(UseItUpLedger(defaults: defaults).entries().isEmpty)
     }

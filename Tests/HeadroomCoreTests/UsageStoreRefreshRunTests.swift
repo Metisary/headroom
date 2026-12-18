@@ -7,7 +7,7 @@ struct UsageStoreRefreshRunTests {
     private let t0 = Date(timeIntervalSince1970: 2_000_000_000)
 
     private func preferences() -> Preferences {
-        Preferences(defaults: UserDefaults(suiteName: "headroom.refresh-run.\(UUID())")!)
+        Preferences(defaults: UserDefaults.makeEphemeral())
     }
 
     private func probe(_ id: ProviderID, account: AccountID = .primary, clock: MutableDateSource,

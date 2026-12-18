@@ -677,9 +677,7 @@ enum PhoneDemoStores {
     nonisolated static let now = Date(timeIntervalSince1970: 1_790_000_000.75)
 
     static func freshDefaults() -> UserDefaults {
-        let suite = "headroom.phone-projection.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

@@ -454,9 +454,7 @@ struct ClaudeIdentityRefusalTests {
     private let t0 = Date(timeIntervalSince1970: 2_000_000_000)
 
     private func defaults() -> UserDefaults {
-        let suite = "headroom.claude-identity.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

@@ -11,9 +11,7 @@ struct AccountProbeSchedulerTests {
     private let t0 = Date(timeIntervalSince1970: 2_000_000_000)
 
     private func preferences() -> Preferences {
-        let suite = "headroom.scheduler.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return Preferences(defaults: defaults)
     }
 

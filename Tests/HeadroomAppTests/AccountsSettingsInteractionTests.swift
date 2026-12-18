@@ -560,10 +560,7 @@ struct AccountsSettingsInteractionTests {
     /// 20–30s CLI session, so a fan-out here would be an expensive silent regression.
     @Test func resumeTrackingRefreshesOnlyTheResumedBuiltInRow() async {
         let fetches = AccountFetchRecorder()
-        let suiteName = "co.zantos.headroom.app-interactions.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = UsageStore(
             providers: [
                 CountingAccountProvider(id: .claude, accountID: .primary, fetches: fetches),
@@ -1136,9 +1133,7 @@ struct AccountsSettingsInteractionTests {
     }
 
     @Test func repeatedCheckNowSharesForcedDiscoveryWithSelectedAccountRefresh() async {
-        let suiteName = "co.zantos.headroom.check-now-generation.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let shell = GatedCheckNowShellSearch()
         let locator = CLIExecutableLocator(
             executableName: "claude",
@@ -1379,9 +1374,7 @@ struct AccountsSettingsInteractionTests {
         storage: any AccountStorageManaging = InteractionStorage(),
         recordsReadings: Bool = false
     ) -> InteractionFixture {
-        let suiteName = "co.zantos.headroom.app-interactions.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = UserDefaults.makeEphemeral()
         let registry = AccountRegistry(defaults: defaults)
         let store = UsageStore(
             providers: [
@@ -1402,7 +1395,7 @@ struct AccountsSettingsInteractionTests {
             // CA-P14: the slot records Stop Waiting's removal rule reads as history.
             defaultLoginRecords: recordsReadings ? DefaultLoginRecordStore(defaults: defaults) : nil
         )
-        return InteractionFixture(store: store, suiteName: suiteName)
+        return InteractionFixture(store: store)
     }
 
     private func settleTasks() async {
@@ -1566,11 +1559,8 @@ private final class TestCheckNowHintStore: CLIExecutableHintStoring, @unchecked 
 @MainActor
 private struct InteractionFixture {
     let store: UsageStore
-    let suiteName: String
 
-    func cleanup() {
-        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
-    }
+    func cleanup() {}
 }
 
 /// CA-P14: a storage whose open handoff is the real marker protocol on a temporary path:
@@ -1963,9 +1953,7 @@ private final class GrokDeviceCodeSetupHarness {
 @Suite(.sharedAppState) struct AccountsCapabilityPresentationTests {
     @MainActor @Test func capabilityFailureDemoDrivesStoreNoticeWithRetainedAndBareRows() async {
         let fixture = DemoFixture.multiFixture(for: .capabilityFailure)
-        let suiteName = "co.zantos.headroom.capability-demo.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let continuityCache = UsageContinuityCache(defaults: defaults)
         for (key, snapshot) in fixture.continuitySnapshots {
             continuityCache.save(snapshot, for: key)
@@ -2376,9 +2364,7 @@ private struct RememberedRowFixture {
     let store: UsageStore
 
     init() {
-        let suite = "headroom.remembered-rows.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         self.defaults = defaults
         registry = AccountRegistry(defaults: defaults)
         let provider = self.provider
@@ -2644,9 +2630,7 @@ private struct MergedRowFixture {
     let store: UsageStore
 
     init() {
-        let suite = "headroom.merged-rows.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let registry = AccountRegistry(defaults: defaults)
         let extraAccount = registry.addAccount(for: .codex, label: "Account 2")!
         self.extraAccount = extraAccount

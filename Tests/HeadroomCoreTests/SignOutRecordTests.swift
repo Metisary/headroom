@@ -9,15 +9,13 @@ struct SignOutRecordTests {
     private let builtIn = AccountKey(providerID: .claude, accountID: .primary)
     private let extra = AccountKey(providerID: .claude, accountID: AccountID("8f14e45f-ea2b-4c0e-9c1f-2b7a1d6e5c30"))
 
-    private func freshDefaults(_ suite: String) -> UserDefaults {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        return defaults
+    private func freshDefaults() -> UserDefaults {
+        UserDefaults.makeEphemeral()
     }
 
     @Test func signedInThenSignedOutRecordsOneEventStampedWithDetectionTime() {
         let clock = MutableDateSource(Date(timeIntervalSince1970: 1_000))
-        let record = SignOutRecord(defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"), now: clock.now)
+        let record = SignOutRecord(defaults: freshDefaults(), now: clock.now)
 
         record.noteSignedIn(builtIn)
         clock.set(Date(timeIntervalSince1970: 2_500))
@@ -30,7 +28,7 @@ struct SignOutRecordTests {
 
     @Test func repeatedSignedOutObservationsRecordNothingMore() {
         let clock = MutableDateSource(Date(timeIntervalSince1970: 1_000))
-        let record = SignOutRecord(defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"), now: clock.now)
+        let record = SignOutRecord(defaults: freshDefaults(), now: clock.now)
 
         record.noteSignedIn(builtIn)
         record.noteSignedOut(builtIn)
@@ -44,7 +42,7 @@ struct SignOutRecordTests {
 
     @Test func signedOutFirstObservationWithNoPersistedFlagRecordsNothing() {
         let record = SignOutRecord(
-            defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"),
+            defaults: freshDefaults(),
             now: { Date(timeIntervalSince1970: 1_000) }
         )
 
@@ -56,7 +54,7 @@ struct SignOutRecordTests {
     /// R16's closed-while-signed-out case: the flag is what makes it one event at the next
     /// launch instead of one on every launch.
     @Test func persistedFlagPlusSignedOutFirstObservationAfterRelaunchRecordsExactlyOne() {
-        let defaults = freshDefaults("headroom.signout.\(UUID().uuidString)")
+        let defaults = freshDefaults()
         SignOutRecord(defaults: defaults, now: { Date(timeIntervalSince1970: 1_000) }).noteSignedIn(builtIn)
 
         let afterRelaunch = SignOutRecord(defaults: defaults, now: { Date(timeIntervalSince1970: 5_000) })
@@ -71,7 +69,7 @@ struct SignOutRecordTests {
 
     @Test func clearingTheFlagSuppressesTheNextSignedOutObservation() {
         let record = SignOutRecord(
-            defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"),
+            defaults: freshDefaults(),
             now: { Date(timeIntervalSince1970: 1_000) }
         )
 
@@ -85,7 +83,7 @@ struct SignOutRecordTests {
 
     @Test func purgingOneAccountLeavesEveryOtherAccountsEvents() {
         let record = SignOutRecord(
-            defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"),
+            defaults: freshDefaults(),
             now: { Date(timeIntervalSince1970: 1_000) }
         )
 
@@ -103,7 +101,7 @@ struct SignOutRecordTests {
 
     @Test func listDropsItsOldestEntryPastTheBound() {
         let clock = MutableDateSource(Date(timeIntervalSince1970: 0))
-        let record = SignOutRecord(defaults: freshDefaults("headroom.signout.\(UUID().uuidString)"), now: clock.now)
+        let record = SignOutRecord(defaults: freshDefaults(), now: clock.now)
 
         for index in 0...SignOutRecord.maxEvents {
             clock.set(Date(timeIntervalSince1970: TimeInterval(index)))
@@ -118,14 +116,13 @@ struct SignOutRecordTests {
     }
 
     @Test func encodedStorageCarriesNoIdentityOrCLIOutput() {
-        let suite = "headroom.signout.\(UUID().uuidString)"
-        let defaults = freshDefaults(suite)
+        let defaults = freshDefaults()
         let record = SignOutRecord(defaults: defaults, now: { Date(timeIntervalSince1970: 1_000) })
 
         record.noteSignedIn(extra)
         record.noteSignedOut(extra)
 
-        let stored = (defaults.persistentDomain(forName: suite) ?? [:]).values
+        let stored = defaults.dictionaryRepresentation().values
             .map { value -> String in
                 if let data = value as? Data { return String(decoding: data, as: UTF8.self) }
                 return String(describing: value)

@@ -34,9 +34,7 @@ private actor CountingMuseSource: MuseUsageSource {
     private func empty(_ rig: DefaultLoginRig) -> UsageSnapshot { MuseProvider.noReading(at: rig.clock.now()) }
 
     @Test func theSurfaceIsOffByDefaultAndNothingSpawnsUntilItIsOn() async {
-        let suite = "headroom.muse-store.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let source = CountingMuseSource()
         let store = UsageStore(
             providers: [MuseProvider(source: source)],

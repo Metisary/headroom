@@ -128,9 +128,7 @@ struct DirectSyncContractTests {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("direct-sync-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let suiteName = "test.directSync.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let profileStore = DirectSyncProfileStore(defaults: defaults)
         profileStore.save(DirectSyncPairedProfile(
             sourceID: sourceID,

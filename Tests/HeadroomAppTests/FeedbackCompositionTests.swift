@@ -32,9 +32,7 @@ struct FeedbackCompositionTests {
 struct FeedbackMailTests {
     /// R8: an inert launch returns before reading CLIs or opening anything.
     @Test func inertLaunchesSkipWithoutOpeningMail() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let store = UsageStore(providers: [], preferences: Preferences(defaults: defaults))
         #expect(await FeedbackMail.send(store: store, isInert: true) == .skipped)
     }

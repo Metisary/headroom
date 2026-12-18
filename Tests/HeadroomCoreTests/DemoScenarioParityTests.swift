@@ -196,9 +196,7 @@ struct DemoScenarioParityTests {
     @MainActor
     @Test func rememberedScenarioPosesClaudeAndCodexAlike() async throws {
         let fixture = DemoFixture.multiFixture(for: .remembered)
-        let suite = "headroom.demo-parity.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let store = UsageStore(
             providers: fixture.providers,
             preferences: Preferences(defaults: defaults),
@@ -237,9 +235,7 @@ struct DemoScenarioParityTests {
     @MainActor
     @Test func mergedScenarioPosesClaudeAndCodexAlike() async throws {
         let fixture = DemoFixture.multiFixture(for: .merged)
-        let suite = "headroom.demo-parity.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.syncToIPhoneEnabled = true
         let store = UsageStore(
