@@ -443,7 +443,7 @@ struct AccountEmailContinuityTests {
     }
 
     @Test func cacheRoundTripPreservesEmail() {
-        let defaults = UserDefaults(suiteName: "AccountEmailContinuityTests-\(UUID().uuidString)")!
+        let defaults = UserDefaults.makeEphemeral()
         let cache = UsageContinuityCache(defaults: defaults)
         cache.save(priorSnapshot(), for: key)
 

@@ -146,9 +146,7 @@ struct CheckNowProtocolTests {
     }
 
     @Test func deviceUUIDIsCreatedOnceAndIsNeverADeviceName() throws {
-        let suite = "headroom.checknow.identity.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let first = CheckNowDeviceIdentity.deviceUUID(in: defaults)
         #expect(UUID(uuidString: first) != nil && first == first.lowercased())
         #expect(CheckNowDeviceIdentity.deviceUUID(in: defaults) == first)

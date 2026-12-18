@@ -1202,16 +1202,14 @@ enum AppComposition {
     ) -> UserDefaults {
         let request = DemoFixture.scenarioRequest(arguments: arguments)
         guard request != .notRequested || usesNoOpWidgetExporter(environment: environment) else { return .standard }
-        // `--demo <scenario>` gets a fresh per-launch suite (the live multi-account preview
-        // must not inherit a previous run); a bare `--demo` keeps the stable screenshot
-        // suite the marketing pipeline's repeated captures rely on.
+        // XCTest host and `--demo <scenario>` need a fresh isolated domain that never
+        // touches cfprefsd or ~/Library/Preferences (#14). A bare `--demo` keeps the
+        // stable screenshot suite the marketing pipeline's repeated captures rely on.
+        if usesNoOpWidgetExporter(environment: environment) {
+            return .makeEphemeral()
+        }
         if case .multiAccount = request {
-            let suite = "co.zantos.headroom.demo.multi.\(UUID().uuidString)"
-            guard let defaults = UserDefaults(suiteName: suite) else {
-                preconditionFailure("Unable to create isolated multi-account demo preferences")
-            }
-            defaults.removePersistentDomain(forName: suite)
-            return defaults
+            return .makeEphemeral()
         }
         guard let defaults = UserDefaults(suiteName: "co.zantos.headroom.demo") else {
             preconditionFailure("Unable to create isolated demo preferences")
@@ -1398,22 +1396,18 @@ enum AppComposition {
         // A live registry + factory so account management renders enabled (the real app always
         // has both), seeded with the fixture accounts — but in its OWN suite, never `.standard`,
         // so seeding can't clobber the user's real account catalog.
-        let registry = UserDefaults(suiteName: "co.zantos.headroom.demo.accounts.\(UUID().uuidString)")
-            .map { AccountRegistry(defaults: $0) }
-        registry?.seed(fixture.accounts)
-        // Split assignment (not `registry.map { … }`): a nested `@MainActor` closure inside
-        // `Optional.map` trips a Swift 6.3 type-checker crash — mirror the harness's pattern.
-        var factory: (@MainActor (ProviderAccount) -> any UsageProvider)?
-        if registry != nil {
-            factory = { [weak controller] account in
-                if let controller { return controller.provider(for: account, needsSetup: true) }
-                return DemoUsageProvider(
-                    id: account.providerID,
-                    displayName: account.providerID.displayName,
-                    snapshot: .pending(for: account.providerID),
-                    accountID: account.id
-                )
-            }
+        let registry = AccountRegistry(defaults: .makeEphemeral())
+        registry.seed(fixture.accounts)
+        // Split assignment (not a nested `@MainActor` closure inside `Optional.map`): that
+        // form trips a Swift 6.3 type-checker crash — mirror the harness's pattern.
+        let factory: (@MainActor (ProviderAccount) -> any UsageProvider)? = { [weak controller] account in
+            if let controller { return controller.provider(for: account, needsSetup: true) }
+            return DemoUsageProvider(
+                id: account.providerID,
+                displayName: account.providerID.displayName,
+                snapshot: .pending(for: account.providerID),
+                accountID: account.id
+            )
         }
         let providers: [any UsageProvider]
         if scenario == .loading, let controller { providers = fixture.accounts.map { controller.provider(for: $0) } }

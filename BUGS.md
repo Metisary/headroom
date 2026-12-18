@@ -676,12 +676,16 @@ that name. Still to do:
   to watch in daily use: it leaves with the popover on close, on the fade into Settings, and on a
   Space switch, and it keeps up while the popover changes height.
 
-## Test runs leave thousands of UserDefaults suites behind
+## ~~Test runs leave thousands of UserDefaults suites behind~~
 
-- `~/Library/Preferences` holds thousands of `co.zantos.headroom.app-interactions.<UUID>` and
+- ~~`~/Library/Preferences` holds thousands of `co.zantos.headroom.app-interactions.<UUID>` and
   `co.zantos.headroom.capability-demo.<UUID>` plists. The suites that create them call
   `removePersistentDomain(forName:)`, which clears the domain but leaves its plist file on disk.
-  Point these at an in-memory or temp-directory store, or delete the files in teardown.
+  Point these at an in-memory or temp-directory store, or delete the files in teardown.~~
+  Resolved (#14): tests and disposable harnesses use `UserDefaults.makeEphemeral()`
+  (`EphemeralUserDefaults`), which never registers a suite with `cfprefsd` and never writes
+  under `~/Library/Preferences`. A plain `swift test` / `HeadroomAppTests` run leaves no new
+  preference files. Pre-existing leftover plists on a machine are not deleted by the fix.
 
 ## Setup handoff launch still needs a bounded-stall design
 
@@ -1055,10 +1059,12 @@ Deferred from the Claude sign-in handoff fix.
   App, Settings, and both demo stores all read it. Verified: `defaults read Headroom` is
   byte-identical before and after a `--demo multi-2` run. The four keys earlier runs leaked into
   the debug binary's `Headroom` domain were left in place.
-- **Each `--demo <scenario>` launch leaks a `co.zantos.headroom.demo.multi.<uuid>` defaults
+- ~~**Each `--demo <scenario>` launch leaks a `co.zantos.headroom.demo.multi.<uuid>` defaults
   suite** (plus an accounts suite); ~1,170 such domains exist in `~/Library/Preferences` as of
   2026-09-10. Pre-existing and growing. Either name the suite per scenario or remove the
-  persistent domain on quit.
+  persistent domain on quit.~~ Resolved (#14): multi-account demo / XCTest launch defaults and
+  account registries use `UserDefaults.makeEphemeral()`. Bare `--demo` still uses the stable
+  `co.zantos.headroom.demo` suite for the marketing capture pipeline.
 - ~~**A focused, uncommitted account rename can still be lost on ⌘Q.**~~ Resolved 2026-09-10:
   the tile also commits on `NSApplication.willTerminateNotification` (R12).
 - ~~**Reopening Settings after ⌘W restores keyboard focus into a renamed account field.**~~

@@ -31,9 +31,7 @@ private final class SpendTestCursorResults: @unchecked Sendable {
 @MainActor
 @Suite struct APISpendRetentionTests {
     private func preferences(enabling surface: UsageSurface) -> Preferences {
-        let suite = "headroom.tests.spend-retention.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.setSurfaceEnabled(true, for: surface)
         preferences.syncToIPhoneEnabled = true

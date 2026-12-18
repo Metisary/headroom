@@ -710,22 +710,17 @@ enum PopoverRenderHarness {
         if multiAccount {
             let fixture = multiFixture(for: .multiMixed)
             // A live registry + factory so account management renders enabled (the real
-            // app always has both); seeded with the fixture accounts. The registry MUST
-            // live in its own suite — seeding .standard would clobber the user's real
-            // account catalog (code-review finding) — so a nil suite skips seeding.
-            let registry = UserDefaults(suiteName: "co.zantos.headroom.render.accounts.\(UUID().uuidString)")
-                .map { AccountRegistry(defaults: $0) }
-            registry?.seed(fixture.accounts)
-            var factory: (@MainActor (ProviderAccount) -> any UsageProvider)?
-            if registry != nil {
-                factory = { account in
-                    DemoUsageProvider(
-                        id: account.providerID,
-                        displayName: account.providerID.displayName,
-                        snapshot: .pending(for: account.providerID),
-                        accountID: account.id
-                    )
-                }
+            // app always has both); seeded with the fixture accounts. Ephemeral defaults
+            // keep seeding off `.standard` and off `~/Library/Preferences` (#14).
+            let registry = AccountRegistry(defaults: .makeEphemeral())
+            registry.seed(fixture.accounts)
+            let factory: (@MainActor (ProviderAccount) -> any UsageProvider)? = { account in
+                DemoUsageProvider(
+                    id: account.providerID,
+                    displayName: account.providerID.displayName,
+                    snapshot: .pending(for: account.providerID),
+                    accountID: account.id
+                )
             }
             store = UsageStore(
                 providers: fixture.providers,
@@ -839,12 +834,7 @@ enum PopoverRenderHarness {
     }
 
     private static func renderPreferences(mode: UsagePercentageMode) -> Preferences {
-        let suite = "co.zantos.headroom.render.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suite) else {
-            preconditionFailure("Unable to create isolated render preferences")
-        }
-        defaults.removePersistentDomain(forName: suite)
-        let preferences = Preferences(defaults: defaults)
+        let preferences = Preferences(defaults: .makeEphemeral())
         preferences.usagePercentageMode = mode
         // Diagnostic seam: `--meter-style <format.shape.fill>` renders the Settings swatches and
         // the specimen in that style (the demo parser rejects malformed tokens → default).

@@ -375,9 +375,7 @@ import Testing
     }
 
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.copilot-provider.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

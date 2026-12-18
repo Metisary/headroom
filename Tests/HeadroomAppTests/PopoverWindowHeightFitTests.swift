@@ -107,8 +107,7 @@ struct PopoverWindowHeightFitTests {
 
     private func defaults() -> UserDefaults {
         let name = "co.zantos.headroom.popover-height-fit.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

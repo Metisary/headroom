@@ -473,7 +473,7 @@ row and one added account with the same strong identity.
 
 ```bash
 swift build                        # HeadroomCore + Headroom
-swift test                         # unit suite (fast, all mocked — no CLI/network/Keychain)
+swift test                         # unit suite (fast, all mocked — no CLI/network/Keychain; uses UserDefaults.makeEphemeral(), never cfprefsd / ~/Library/Preferences)
 xcodegen generate                  # regenerate the project after project.yml changes
 xcodebuild -project Headroom.xcodeproj -scheme HeadroomIOS -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' build
 # Required pre-PR iOS build (app + extension), alongside swift build and swift test.

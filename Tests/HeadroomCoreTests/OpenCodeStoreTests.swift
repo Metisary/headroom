@@ -7,9 +7,7 @@ import Testing
 // capture is in flight. All doubles; no CLI (AGENTS.md).
 
 private func freshDefaults() -> UserDefaults {
-    let suite = "headroom.opencode-store.tests.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: suite)!
-    defaults.removePersistentDomain(forName: suite)
+    let defaults = UserDefaults.makeEphemeral()
     return defaults
 }
 

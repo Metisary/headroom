@@ -148,9 +148,7 @@ struct MenuBarAccountResolverTests {
     }
 
     @MainActor @Test func sixPillsLeaveOneAccountOutAndOneProviderCard() async throws {
-        let suite = "headroom.menu-bar-cap.\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let prefs = Preferences(defaults: defaults)
         defaults.set("unknown", forKey: "menuBarAccountMode")
         #expect(prefs.menuBarAccountMode == .average)

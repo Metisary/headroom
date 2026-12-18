@@ -325,9 +325,7 @@ struct MenuBarAccountRenderTests {
         // Set TEST_RUNNER_HEADROOM_MENU_SHOTS to an existing folder to keep the 2× label PNGs.
         let output = ProcessInfo.processInfo.environment["HEADROOM_MENU_SHOTS"]
         for count in 1...3 {
-            let suite = "headroom.menu-bar-render.\(UUID())"
-            let defaults = try #require(UserDefaults(suiteName: suite))
-            defer { defaults.removePersistentDomain(forName: suite) }
+            let defaults = UserDefaults.makeEphemeral()
             let store = await store(accountCount: count, defaults: defaults)
             for dark in [false, true] {
                 let palette = MenuBarPalette(isDarkMenuBar: dark)

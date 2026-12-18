@@ -56,7 +56,7 @@ struct DemoLaunchTokenTests {
     }
 
     @Test func sessionReliabilityCollectionIsAbsentFromEveryInertLaunch() {
-        let defaults = UserDefaults(suiteName: "headroom.session-composition.tests.\(UUID().uuidString)")!
+        let defaults = UserDefaults.makeEphemeral()
         for flag in ["--demo", "--render-popover", "--render-widgets", "--render-loading-preview", "--bench-ui"] {
             #expect(AppComposition.makeSessionReliabilityRecord(
                 arguments: ["Headroom", flag], environment: [:], defaults: defaults

@@ -95,9 +95,7 @@ import HeadroomCore
     }
 
     @Test func drainHonorsVisibleSelectedSparkAndFallsBackWhenHidden() async {
-        let suite = "co.zantos.headroom.tests.settings-drain.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.showCodexSparkCountersInApp = true
         let snapshot = UsageSnapshot(providerID: .codex, windows: [

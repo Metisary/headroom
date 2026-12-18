@@ -9,9 +9,7 @@ struct BankedResetNotificationTests {
     private let now = Date(timeIntervalSince1970: 1_790_355_600)
 
     private func freshBaseline() -> BankedResetNotificationBaseline {
-        let suite = "headroom.banked-notice.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return BankedResetNotificationBaseline(defaults: defaults)
     }
 
@@ -150,9 +148,7 @@ struct BankedResetNotificationTests {
 
     /// KTD7: its own store, independent of the capsule's acknowledgement record.
     @Test func baselineIsSeparateFromCapsuleAcknowledgements() {
-        let suite = "headroom.banked-notice.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let baseline = BankedResetNotificationBaseline(defaults: defaults)
         let acknowledgements = BankedResetAcknowledgements(defaults: defaults)
         baseline.record(count: 3, for: builtIn)
@@ -163,9 +159,7 @@ struct BankedResetNotificationTests {
     }
 
     @Test func corruptBaselineReadsAsEmpty() {
-        let suite = "headroom.banked-notice.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         defaults.set(Data("nope".utf8), forKey: "bankedResetNotificationBaseline.v1")
         #expect(BankedResetNotificationBaseline(defaults: defaults).baselineCount(for: builtIn) == nil)
     }

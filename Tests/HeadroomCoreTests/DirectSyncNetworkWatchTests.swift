@@ -115,10 +115,8 @@ struct DirectSyncNetworkWatchTests {
         private(set) var refreshCount = 0
         private var heldRefreshes: [CheckedContinuation<Void, Never>] = []
         private let defaults: UserDefaults
-        private let suiteName = "test.directSync.networkWatch.\(UUID().uuidString)"
-
         init(debounce: Duration = .zero, holdsRefresh: Bool = false) {
-            defaults = UserDefaults(suiteName: suiteName)!
+            defaults = UserDefaults.makeEphemeral()
             let harnessRef = WeakBox<Harness>()
             let refresh: @MainActor () async -> Void = {
                 guard let harness = harnessRef.value else { return }
@@ -142,8 +140,6 @@ struct DirectSyncNetworkWatchTests {
             guard !heldRefreshes.isEmpty else { return }
             heldRefreshes.removeFirst().resume()
         }
-
-        deinit { UserDefaults().removePersistentDomain(forName: suiteName) }
     }
 
     @MainActor

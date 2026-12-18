@@ -256,9 +256,7 @@ struct AntigravityGPUCreditsTests {
     // MARK: - Preferences Round-Trip
 
     @Test func preferencesDefaultOffAndPersistRoundTrip() {
-        let suite = "headroom.test.colabcredits.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let prefs = Preferences(defaults: defaults)
         #expect(prefs.showsAntigravityColabCredits == false)
         prefs.showsAntigravityColabCredits = true
@@ -268,9 +266,7 @@ struct AntigravityGPUCreditsTests {
     // MARK: - Per-account Colab command
 
     @Test func colabCommandsArePerAccountAndClearOnEmpty() {
-        let suite = "headroom.test.colabcommands.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let prefs = Preferences(defaults: defaults)
         let extra = AccountID("extra")
         #expect(prefs.antigravityColabCommand(for: .primary) == nil)
@@ -284,9 +280,7 @@ struct AntigravityGPUCreditsTests {
     // MARK: - Per-account billing day (KTD3)
 
     @Test func billingDaysArePerAccountAndClearOutOfRange() {
-        let suite = "headroom.test.colabbillingdays.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let prefs = Preferences(defaults: defaults)
         let extra = AccountID("extra")
         #expect(prefs.antigravityColabBillingDay(for: .primary) == nil)

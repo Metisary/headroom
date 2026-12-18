@@ -107,9 +107,7 @@ struct AntigravityRowOrderTests {
     @MainActor
     @Test(arguments: cases)
     func theMenuBarPillStillFollowsTheTightestRow(_ c: Case) async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.setSurfaceEnabled(true, for: .antigravitySubscription)
         let store = UsageStore(

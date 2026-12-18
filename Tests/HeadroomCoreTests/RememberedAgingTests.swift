@@ -36,9 +36,7 @@ struct RememberedAgingTests {
     private func partial(at date: Date) -> [UsageWindow] { Array(full(at: date).prefix(2)) }
 
     private func defaults() -> UserDefaults {
-        let suite = "headroom.remembered-aging.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

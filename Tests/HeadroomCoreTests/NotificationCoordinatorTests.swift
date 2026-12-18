@@ -18,9 +18,7 @@ struct NotificationCoordinatorTests {
     }
 
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.notification-coordinator.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 
