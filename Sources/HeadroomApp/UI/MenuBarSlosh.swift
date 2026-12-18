@@ -11,7 +11,7 @@ import HeadroomCore
 final class MenuBarSlosh {
     nonisolated static let frameCount = LoadingMotionConstants.sloshFrameCount
 
-    enum MeterKey: Hashable { case provider(ProviderID), automatic }
+    typealias MeterKey = MenuBarPillID
     struct Presentation: Equatable {
         var ink: VesselGlyph.Ink = .solid
         var wavePhase: Int?
@@ -24,12 +24,11 @@ final class MenuBarSlosh {
     init(autoTick: Bool = true) { self.autoTick = autoTick }
     deinit { ticker?.cancel() }
 
-    private var updating: Set<ProviderID> = []
-    private var endedAt: [ProviderID: Date] = [:]
+    private var updating: Set<MeterKey> = []
+    private var endedAt: [MeterKey: Date] = [:]
     private var printStarts: [MeterKey: Date] = [:]
     private var reduceMotion = false
     @ObservationIgnored private var previous: [MeterKey: MenuBarMeter] = [:]
-    @ObservationIgnored private var previousSources: [ProviderID: AccountKey] = [:]
 
     var isActive: Bool { !reduceMotion && !updating.isEmpty }
     var isClockRunning: Bool { ticker != nil }
@@ -45,25 +44,21 @@ final class MenuBarSlosh {
         Double(LoadingMotionConstants.menuBarPrintFrameCount) * LoadingMotionConstants.sloshFrameInterval
     }
 
-    func update(meters: [MenuBarMeter], automatic: Bool, updating next: Set<ProviderID>,
-                reduceMotion: Bool, sourceAccounts: [ProviderID: AccountKey] = [:],
-                probeEndTimes: [ProviderID: Date] = [:], clockEnabled: Bool = true, at now: Date) {
-        let changedSources = Set(meters.compactMap { meter -> ProviderID? in
-            guard let provider = meter.summary.providerID,
-                  let old = previous[Self.key(for: meter, automatic: automatic)],
-                  old.sourceAccountKey != meter.sourceAccountKey else { return nil }
-            return provider
-        }).union(sourceAccounts.compactMap { provider, source in
-            previousSources[provider].map { $0 != source ? provider : nil } ?? nil
-        })
-        let visible = automatic && meters.contains(where: \.awaitingFirstReading)
-            ? next.union(updating).union(endedAt.keys) : Set(meters.compactMap { $0.summary.providerID })
+    func update(meters: [MenuBarMeter], automatic: Bool, updating next: Set<MeterKey>,
+                reduceMotion: Bool,
+                probeEndTimes: [MeterKey: Date] = [:], clockEnabled: Bool = true, at now: Date) {
+        let visible = Set(meters.map { Self.key(for: $0, automatic: automatic) })
         let next = next.intersection(visible)
+        let changedSources = Set(meters.compactMap { meter -> MeterKey? in
+            let key = Self.key(for: meter, automatic: automatic)
+            guard let old = previous[key], old.sources != meter.sources else { return nil }
+            return key
+        })
         endedAt = endedAt.filter { visible.contains($0.key) && !changedSources.contains($0.key) }
-        for provider in updating.subtracting(next) where visible.contains(provider) && !changedSources.contains(provider) {
-            endedAt[provider] = probeEndTimes[provider] ?? now
+        for key in updating.subtracting(next) where visible.contains(key) && !changedSources.contains(key) {
+            endedAt[key] = probeEndTimes[key] ?? now
         }
-        for provider in next { endedAt.removeValue(forKey: provider) }
+        for key in next { endedAt.removeValue(forKey: key) }
         updating = next
         self.reduceMotion = reduceMotion
         var observations: [MeterKey: MenuBarMeter] = [:]
@@ -71,9 +66,7 @@ final class MenuBarSlosh {
             let key = Self.key(for: meter, automatic: automatic)
             observations[key] = meter
             if let old = previous[key] {
-                let sameSource = automatic ? previousSources == sourceAccounts
-                    : old.sourceAccountKey == meter.sourceAccountKey
-                if !sameSource || meter.awaitingFirstReading {
+                if changedSources.contains(key) || meter.awaitingFirstReading {
                     printStarts.removeValue(forKey: key)
                 } else if old.awaitingFirstReading, !meter.awaitingFirstReading, meter.isLiveReading {
                     printStarts[key] = now
@@ -82,7 +75,6 @@ final class MenuBarSlosh {
         }
         printStarts = printStarts.filter { observations[$0.key] != nil && now < $0.value.addingTimeInterval(Self.printDuration) }
         previous = observations
-        previousSources = sourceAccounts
         frameDate = now
         if autoTick && clockEnabled { startIfNeeded(at: now) } else { suspend() }
     }
@@ -124,11 +116,9 @@ final class MenuBarSlosh {
                 result.ink = reduceMotion ? .crossfade(frame: frame) : .printing(frame: frame)
             }
         }
-        let providers: Set<ProviderID> = automatic && meter.awaitingFirstReading
-            ? updating.union(endedAt.keys)
-            : Set(meter.summary.providerID.map { [$0] } ?? [])
-        if providers.contains(where: { LoadingMotionClock.isSloshing(active: updating.contains($0),
-                                endedAt: endedAt[$0], now: now, reduceMotion: reduceMotion) }) {
+        let key = Self.key(for: meter, automatic: automatic)
+        if LoadingMotionClock.isSloshing(active: updating.contains(key), endedAt: endedAt[key],
+                                        now: now, reduceMotion: reduceMotion) {
             result.wavePhase = LoadingMotionClock.sloshPhase(at: now)
         }
         return result
@@ -139,6 +129,6 @@ final class MenuBarSlosh {
     }
 
     static func key(for meter: MenuBarMeter, automatic: Bool) -> MeterKey {
-        automatic ? .automatic : meter.summary.providerID.map(MeterKey.provider) ?? .automatic
+        automatic ? .automatic : meter.id
     }
 }

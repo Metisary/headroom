@@ -767,9 +767,8 @@ struct AccountProbeSchedulerTests {
 
     // MARK: Menu-bar slosh and the refresh receipt (Oct 2026)
 
-    /// Round-3 S2: a pill sloshes while its provider's main account is being probed, timer
-    /// passes included, and only then; an extra account's probe moves nothing.
-    @Test func probingAccountsTrackRunningProbesAndOnlyAMainAccountMovesItsPill() async {
+    /// The extra's first probe cannot move a pill that already has a reading from the main.
+    @Test func probingAccountsTrackRunningProbesAndOnlyContributorsMoveThePill() async {
         let order = ProbeOrder()
         let lane = ProviderPollingLane.serial("claude-cli")
         let extraID = AccountID("work")
@@ -789,14 +788,14 @@ struct AccountProbeSchedulerTests {
         store.dispatchDueNow()
         await primary.waitUntilStarted()
         #expect(store.probingAccounts == [primary.accountKey])
-        #expect(store.menuBarUpdatingProviders == [.claude])
+        #expect(store.menuBarUpdatingPills(store.menuBarMeters) == [store.menuBarMeters[0].id])
         // A timer pass is not user work, so there is no receipt.
         #expect(store.refreshProgress == nil)
 
         primary.release()
         await extra.waitUntilStarted()
         #expect(store.probingAccounts == [extra.accountKey])
-        #expect(store.menuBarUpdatingProviders.isEmpty)
+        #expect(store.menuBarUpdatingPills(store.menuBarMeters).isEmpty)
 
         extra.release()
         await settle { store.probingAccounts.isEmpty }

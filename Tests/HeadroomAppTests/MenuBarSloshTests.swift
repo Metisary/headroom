@@ -19,7 +19,7 @@ import HeadroomCore
     @Test func sloshUsesTheSharedWallClockAndStopsAtTheNextWrap() {
         let motion = MenuBarSlosh(autoTick: false)
         let meters = [meter(pending: true)]
-        motion.update(meters: meters, automatic: false, updating: [.claude], reduceMotion: false, at: start)
+        motion.update(meters: meters, automatic: false, updating: [.provider(.claude)], reduceMotion: false, at: start)
         #expect(motion.presentation(for: meters[0], automatic: false, at: start).wavePhase
             == LoadingMotionClock.sloshPhase(at: start))
         motion.update(meters: meters, automatic: false, updating: [], reduceMotion: false,
@@ -47,7 +47,7 @@ import HeadroomCore
     @Test func automaticIdentitySurvivesNeutralBecomingAProviderSummary() {
         let motion = MenuBarSlosh(autoTick: false)
         motion.update(meters: [meter(pending: true, provider: nil)], automatic: true,
-                      updating: [.claude], reduceMotion: false, at: start)
+                      updating: [.automatic], reduceMotion: false, at: start)
         let live = meter(live: true)
         motion.update(meters: [live], automatic: true, updating: [], reduceMotion: false, at: start)
         #expect(motion.presentation(for: live, automatic: true, at: start).ink == .printing(frame: 0))
@@ -56,10 +56,10 @@ import HeadroomCore
     @Test func automaticPendingPillFinishesItsFinalActiveProbeWave() {
         let motion = MenuBarSlosh(autoTick: false)
         let pending = meter(pending: true, provider: nil)
-        motion.update(meters: [pending], automatic: true, updating: [.claude],
+        motion.update(meters: [pending], automatic: true, updating: [.automatic],
                       reduceMotion: false, at: start)
         motion.update(meters: [pending], automatic: true, updating: [], reduceMotion: false,
-                      probeEndTimes: [.claude: start.addingTimeInterval(0.2)],
+                      probeEndTimes: [.automatic: start.addingTimeInterval(0.2)],
                       at: start.addingTimeInterval(0.2))
         #expect(motion.presentation(for: pending, automatic: true,
                                    at: Date(timeIntervalSince1970: 100.99)).wavePhase != nil)
@@ -82,9 +82,9 @@ import HeadroomCore
 
     @Test func reduceMotionUsesUniformBlendFramesAndNoWave() {
         let motion = MenuBarSlosh(autoTick: false)
-        motion.update(meters: [meter(pending: true)], automatic: false, updating: [.claude], reduceMotion: true, at: start)
+        motion.update(meters: [meter(pending: true)], automatic: false, updating: [.provider(.claude)], reduceMotion: true, at: start)
         let live = meter(live: true)
-        motion.update(meters: [live], automatic: false, updating: [.claude], reduceMotion: true, at: start)
+        motion.update(meters: [live], automatic: false, updating: [.provider(.claude)], reduceMotion: true, at: start)
         #expect(motion.presentation(for: live, automatic: false, at: start).ink == .crossfade(frame: 0))
         #expect(motion.presentation(for: live, automatic: false, at: start).wavePhase == nil)
         #expect(motion.presentation(for: live, automatic: false, at: start.addingTimeInterval(0.401)).ink == .solid)
@@ -140,11 +140,11 @@ import HeadroomCore
     @Test func finishWaveUsesTheActualProbeEndAndHiddenProvidersDoNotTick() {
         let motion = MenuBarSlosh(autoTick: false)
         let pending = meter(pending: true)
-        motion.update(meters: [pending], automatic: false, updating: [.codex], reduceMotion: false, at: start)
+        motion.update(meters: [pending], automatic: false, updating: [.provider(.codex)], reduceMotion: false, at: start)
         #expect(!motion.isActive)
-        motion.update(meters: [pending], automatic: false, updating: [.claude], reduceMotion: false, at: start)
+        motion.update(meters: [pending], automatic: false, updating: [.provider(.claude)], reduceMotion: false, at: start)
         motion.update(meters: [pending], automatic: false, updating: [], reduceMotion: false,
-            probeEndTimes: [.claude: Date(timeIntervalSince1970: 100.9)], at: Date(timeIntervalSince1970: 101.05))
+            probeEndTimes: [.provider(.claude): Date(timeIntervalSince1970: 100.9)], at: Date(timeIntervalSince1970: 101.05))
         #expect(motion.presentation(for: pending, automatic: false, at: Date(timeIntervalSince1970: 101.05)).wavePhase == nil)
         #expect(motion.deadline == Date(timeIntervalSince1970: 101))
     }
@@ -152,11 +152,11 @@ import HeadroomCore
     @Test func automaticMainSwitchDoesNotPrintAnExistingLiveReading() {
         let motion = MenuBarSlosh(autoTick: false)
         motion.update(meters: [meter(pending: true, provider: nil)], automatic: true, updating: [],
-            reduceMotion: false, sourceAccounts: [.claude: key], at: start)
+            reduceMotion: false, at: start)
         let other = AccountKey(providerID: .claude, accountID: AccountID("work"))
         let live = meter(live: true, source: other)
         motion.update(meters: [live], automatic: true, updating: [], reduceMotion: false,
-                      sourceAccounts: [.claude: other], at: start)
+                      at: start)
         #expect(motion.presentation(for: live, automatic: true, at: start).ink == .solid)
     }
 
@@ -197,7 +197,7 @@ import HeadroomCore
         try await Task.sleep(for: .milliseconds(550))
         #expect(!motion.isClockRunning)
         #expect(motion.presentation(for: live, automatic: false, at: motion.frameDate).ink == .solid)
-        motion.update(meters: [live], automatic: false, updating: [.claude], reduceMotion: false, at: Date())
+        motion.update(meters: [live], automatic: false, updating: [.provider(.claude)], reduceMotion: false, at: Date())
         #expect(motion.isClockRunning)
         motion.suspend()
         #expect(!motion.isClockRunning)
@@ -206,7 +206,7 @@ import HeadroomCore
     @Test func pinnedRenderingDerivesThePoseWithoutStartingAClock() {
         let motion = MenuBarSlosh()
         let pending = meter(pending: true)
-        motion.update(meters: [pending], automatic: false, updating: [.claude], reduceMotion: false,
+        motion.update(meters: [pending], automatic: false, updating: [.provider(.claude)], reduceMotion: false,
                       clockEnabled: false, at: start)
         #expect(!motion.isClockRunning)
         #expect(motion.presentation(for: pending, automatic: false, at: start).wavePhase
@@ -216,9 +216,9 @@ import HeadroomCore
                       clockEnabled: false, at: start)
         #expect(!motion.isClockRunning)
         #expect(motion.presentation(for: live, automatic: false, at: start).ink == .printing(frame: 0))
-        motion.update(meters: [live], automatic: false, updating: [.claude], reduceMotion: false, at: Date())
+        motion.update(meters: [live], automatic: false, updating: [.provider(.claude)], reduceMotion: false, at: Date())
         #expect(motion.isClockRunning)
-        motion.update(meters: [live], automatic: false, updating: [.claude], reduceMotion: false,
+        motion.update(meters: [live], automatic: false, updating: [.provider(.claude)], reduceMotion: false,
                       clockEnabled: false, at: Date())
         #expect(!motion.isClockRunning)
     }

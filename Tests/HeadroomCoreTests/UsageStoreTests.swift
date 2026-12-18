@@ -1737,7 +1737,7 @@ struct UsageStoreTests {
         await pending.refreshAll()
         #expect(pending.menuBarMeters.map(\.awaitingFirstReading) == [true, false])
         #expect(pending.menuBarMeters.allSatisfy { $0.fill == nil })
-        #expect(pending.menuBarMeters.map(\.sourceAccountKey) == [
+        #expect(pending.menuBarMeters.flatMap(\.sources) == [
             AccountKey(providerID: .claude, accountID: .primary), AccountKey(providerID: .codex, accountID: .primary),
         ])
 
@@ -2580,7 +2580,7 @@ struct UsageStoreTests {
         #expect(store.promoteAccount(work.key))
         #expect(store.displayAccounts(for: .claude).map(\.account) == store.accounts(for: .claude))
         #expect(store.displayPrimaryKey(for: .claude) == work.key)
-        #expect(store.providerMenuBarMeter(for: .claude).sourceAccountKey == work.key)
+        #expect(store.providerMenuBarMeter(for: .claude).sources.first == work.key)
         #expect(store.schedulerIsPrimary(work.key))
         #expect(store.canPromoteAccount(work.key) == false)
     }

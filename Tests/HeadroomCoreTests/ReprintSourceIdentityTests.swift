@@ -5,29 +5,22 @@ import Testing
 @MainActor
 struct ReprintSourceIdentityTests {
     private func identity(_ store: UsageStore) -> ReprintSourceIdentity {
-        ReprintSourceIdentity(meters: store.menuBarMeters, automatic: true,
-            currentMains: Dictionary(uniqueKeysWithValues: store.providerOrder.compactMap { id in
-                store.primaryAccount(for: id).map { (id, $0.key) }
-            }))
+        ReprintSourceIdentity(meters: store.menuBarMeters)
     }
 
     @Test func automaticIgnoresSummaryWinnerAndExplicitPreservesShownOrder() {
         let claude = AccountKey(providerID: .claude, accountID: .primary)
         let codex = AccountKey(providerID: .codex, accountID: .primary)
-        func meter(_ id: ProviderID, key: AccountKey?) -> MenuBarMeter {
-            MenuBarMeter(summary: .init(text: "50%", providerID: id, detail: nil, isNeutral: false), fill: 0.5, sourceAccountKey: key)
+        func meter(_ key: AccountKey, automatic: Bool = false) -> MenuBarMeter {
+            MenuBarMeter(summary: .init(text: "50%", providerID: key.providerID, detail: nil, isNeutral: false),
+                         fill: automatic ? nil : 0.5, sourceAccountKey: key, isAutomaticSummary: automatic,
+                         refreshKeys: automatic ? [claude, codex] : [key])
         }
-        let mains: [ProviderID: AccountKey] = [.codex: codex, .claude: claude]
-        let first = ReprintSourceIdentity(meters: [meter(.claude, key: nil)], automatic: true, currentMains: mains)
-        let winnerChanged = ReprintSourceIdentity(meters: [meter(.codex, key: nil)], automatic: true,
-            currentMains: [.claude: claude, .codex: codex])
-        #expect(first == winnerChanged)
-        #expect(first.keys == [claude, codex])
-        let explicit = ReprintSourceIdentity(meters: [meter(.codex, key: codex), meter(.claude, key: claude)],
-            automatic: false, currentMains: mains)
-        #expect(explicit.keys == [codex, claude])
-        #expect(explicit != ReprintSourceIdentity(meters: [meter(.claude, key: claude), meter(.codex, key: codex)],
-            automatic: false, currentMains: mains))
+        #expect(ReprintSourceIdentity(meters: [meter(claude, automatic: true)]) ==
+                ReprintSourceIdentity(meters: [meter(codex, automatic: true)]))
+        let explicit = ReprintSourceIdentity(meters: [meter(codex), meter(claude)])
+        #expect(explicit.keys == [[codex], [claude]])
+        #expect(explicit != ReprintSourceIdentity(meters: [meter(claude), meter(codex)]))
     }
 
     @Test func automaticSourceChangesWhenPendingMainIsDetachedDuringSpend() async throws {
@@ -64,20 +57,18 @@ struct ReprintSourceIdentityTests {
         await spend.gate.waitUntilStarted()
         let before = identity(store)
         func recipe() -> ReprintRecipe {
-            ReprintRecipe(meters: store.menuBarMeters, automatic: true,
-                currentMains: [.claude: store.primaryAccount(for: .claude)!.key],
-                run: store.userRefreshRun, probingAccounts: store.probingAccounts,
+            ReprintRecipe(meters: store.menuBarMeters, run: store.userRefreshRun, probingAccounts: store.probingAccounts,
                 probeEndTimes: store.lastProbeEndTimes, spendInFlightProviders: store.apiSpendInFlightProviders,
                 visibleWork: store.visibleRefreshWork, now: clock.now())
         }
         #expect(recipe().pills.first?.ink == .ghost)
-        #expect(store.menuBarMeters.map(\.sourceAccountKey) == [nil])
+        #expect(store.menuBarMeters.map(\.id) == [.automatic])
         #expect(await store.stopTrackingBuiltInAccount(for: .claude) == .removed)
         #expect(store.primaryAccount(for: .claude)?.key == accounts[1].key)
         #expect(store.userRefreshRun?.entries[accounts[1].key] == nil)
         #expect(recipe().pills.first?.ink == .full)
         #expect(!recipe().isEnabled)
-        #expect(store.menuBarMeters.map(\.sourceAccountKey) == [nil])
+        #expect(store.menuBarMeters.map(\.id) == [.automatic])
         #expect(identity(store) != before)
         probes[0].release()
         spend.gate.release()

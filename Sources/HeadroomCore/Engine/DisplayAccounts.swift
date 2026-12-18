@@ -258,7 +258,8 @@ public struct MenuBarAccountResolver {
 
     var windows: [UsageWindow] {
         var seen = Set<String>()
-        return accounts.flatMap(\.windows).filter { seen.insert($0.kind.persistentID).inserted }
+        let union = accounts.flatMap(\.windows).filter { seen.insert($0.kind.persistentID).inserted }
+        return accounts.first?.snapshot.replacingWindows(union).fiveHourFirst().windows ?? []
     }
 
     func unavailableWindow(for choice: MenuBarWindowChoice) -> UsageWindow? {

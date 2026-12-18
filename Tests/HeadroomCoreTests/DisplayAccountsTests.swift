@@ -110,7 +110,7 @@ struct DisplayAccountsTests {
         #expect(projection.accounts == rig.store.accounts(for: .codex))
         #expect(projection.primaryKey == rig.store.primaryAccount(for: .codex)?.key)
         #expect(projection.mergeMap.isEmpty)
-        #expect(rig.store.providerMenuBarMeter(for: .codex).sourceAccountKey == rig.key)
+        #expect(rig.store.providerMenuBarMeter(for: .codex).contributors.first == rig.key)
         #expect(rig.store.refreshReceiptTitle(for: rig.key) == "Codex Main")
     }
 
@@ -125,7 +125,7 @@ struct DisplayAccountsTests {
         #expect(rows.map(\.label) == ["Main", "Work"])
         #expect(rig.store.displayPrimaryKey(for: .codex) == rig.key)
         // The menu bar and the widgets follow the engine main account.
-        #expect(rig.store.providerMenuBarMeter(for: .codex).sourceAccountKey == rig.key)
+        #expect(rig.store.providerMenuBarMeter(for: .codex).contributors.first == rig.key)
         #expect(rig.store.snapshot(for: .codex).windows.last?.utilization == 3)
         // The receipt names accounts once the provider shows several rows.
         #expect(rig.store.refreshReceiptTitle(for: rig.key) == "Codex Main")
@@ -501,7 +501,7 @@ struct DisplayAccountsTests {
         let rig = await mergedRig(countsPhoneExports: true)
         let phone = try #require(rig.phone)
         #expect(rig.store.displayPrimaryKey(for: .codex) == extraKey)
-        #expect(rig.store.providerMenuBarMeter(for: .codex).sourceAccountKey == extraKey)
+        #expect(rig.store.providerMenuBarMeter(for: .codex).contributors == [extraKey])
         #expect(rig.store.snapshot(for: .codex).windows.last?.utilization == 31)
         let widget = try #require(rig.widgets.exports.last?.providers.first { $0.id == "codex" })
         #expect(widget.windows.last?.roundedPercentRemaining == 69)
@@ -702,13 +702,13 @@ struct DisplayAccountsTests {
         #expect(rig.store.refreshReceiptTitle(for: rig.key).contains("Account 2"))
     }
 
-    @Test func aMergedBuiltInsProbeDoesNotSloshTheMenuBar() async {
+    @Test func aMergedBuiltInsProbeSloshesTheDisplayedPill() async {
         let rig = await mergedRig()
         rig.store.schedulerProbeDidStart(rig.key)
-        #expect(rig.store.menuBarUpdatingProviders.isEmpty)
+        #expect(rig.store.menuBarUpdatingPills(rig.store.menuBarMeters) == [rig.store.menuBarMeters[0].id])
         rig.store.schedulerProbeDidEnd(rig.key)
         rig.store.schedulerProbeDidStart(extraKey)
-        #expect(rig.store.menuBarUpdatingProviders == [.codex])
+        #expect(rig.store.menuBarUpdatingPills(rig.store.menuBarMeters) == [rig.store.menuBarMeters[0].id])
         rig.store.schedulerProbeDidEnd(extraKey)
     }
 

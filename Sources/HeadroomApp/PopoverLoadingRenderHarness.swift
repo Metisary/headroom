@@ -38,11 +38,7 @@ enum PopoverLoadingRenderHarness {
     }
 
     private static func recipe(_ store: UsageStore, at date: Date) -> ReprintRecipe {
-        let mains = Dictionary(uniqueKeysWithValues: store.providerOrder.compactMap { id in
-            store.primaryAccount(for: id).map { (id, $0.key) }
-        })
-        return ReprintRecipe(meters: store.menuBarMeters, automatic: store.menuBarFillSource.providerIDs == nil,
-            currentMains: mains, run: store.userRefreshRun, probingAccounts: store.probingAccounts,
+        return ReprintRecipe(meters: store.menuBarMeters, run: store.userRefreshRun, probingAccounts: store.probingAccounts,
             probeEndTimes: store.lastProbeEndTimes, spendInFlightProviders: store.apiSpendInFlightProviders,
             visibleWork: store.visibleRefreshWork, now: date)
     }
