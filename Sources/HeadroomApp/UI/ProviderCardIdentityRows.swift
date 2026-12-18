@@ -445,20 +445,32 @@ struct AccountSectionView: View {
         }
     }
 
+    private func singleLineName(plan: String?) -> some View {
+        Text(identityTitle)
+            .font(.system(size: tuning.labelSize, weight: .medium))
+            .accountTitleInk(for: account.providerID)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help([identityTitle, identityEmail, plan, isMenuBarAccount ? IdentityRowText.mainAccountHelp : nil]
+                .compactMap { $0 }.joined(separator: "\n"))
+    }
+
     private func singleLine(_ window: UsageWindow, kind: AccountRowKindPresentation) -> some View {
         let age = entry.lastReadAt ?? snapshot.capturedAt
         let dimmed = kind.dimsWholeRow || kind.isStale
+        let plan = PlanLabelPresentation.displayName(snapshot.planLabel, provider: account.providerID)
         return HStack(spacing: IdentityRowMetrics.spacing) {
-            Text(identityTitle)
-                .font(.system(size: tuning.labelSize, weight: .medium))
-                .accountTitleInk(for: account.providerID)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .help([identityTitle, identityEmail, isMenuBarAccount ? IdentityRowText.mainAccountHelp : nil]
-                    .compactMap { $0 }.joined(separator: "\n"))
-            if let plan = PlanLabelPresentation.displayName(snapshot.planLabel, provider: account.providerID) {
-                PlanCapsule(planDisplayName: plan, bankedResets: nil, isCritical: false, isRevealing: false)
+            // Two logins often differ only in their email, so the plan gives way before the name does.
+            ViewThatFits(in: .horizontal) {
+                if let plan {
+                    HStack(spacing: IdentityRowMetrics.spacing) {
+                        singleLineName(plan: plan)
+                        PlanCapsule(planDisplayName: plan, bankedResets: nil, isCritical: false, isRevealing: false)
+                    }
+                }
+                singleLineName(plan: plan)
             }
+            .layoutPriority(1)
             if showsMenuBarSourceGlyph {
                 MenuBarSourceGlyph()
             }

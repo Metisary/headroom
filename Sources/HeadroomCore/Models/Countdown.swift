@@ -164,7 +164,6 @@ public enum Countdown {
         lastReadLabel(capturedAt: observedAt, now: now) ?? "Last read"
     }
 
-    /// CA-P3 (UX-01): why a stale engine row's chip carries an age.
     /// P3. A live snapshot can contain an older window. Only the window dates that reading.
     public static func standardMeterResetLine(for window: UsageWindow, now: Date) -> MeterResetLine? {
         guard !window.freshness.isUnavailable else { return nil }
@@ -175,6 +174,7 @@ public enum Countdown {
                               tooltip: label)
     }
 
+    /// CA-P3 (UX-01): why a stale engine row's chip carries an age.
     public static let staleReadHelp = "Couldn’t refresh this account. Headroom tries again on its next check."
 
     /// CA-P3 (UX-01): why a remembered row is not being read, per provider.

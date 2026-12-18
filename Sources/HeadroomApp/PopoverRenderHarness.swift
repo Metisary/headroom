@@ -360,7 +360,7 @@ enum PopoverRenderHarness {
         ]
         let providers = zip(accounts, windows).map { account, window in
             let id = account.providerID
-            let email = account.isBuiltIn ? "me@example.org" : "a.long.account.name@work.example.org"
+            let email = account.isBuiltIn ? "jamie@example.org" : "a.long.account.name@work.example.org"
             let snapshot = UsageSnapshot(providerID: id, windows: [window], planLabel: id == .codex ? "Pro" : nil,
                                          accountEmail: id == .codex ? email : nil, capturedAt: now, freshness: .live)
             return DemoUsageProvider(id: id, displayName: id.displayName, snapshot: snapshot, accountID: account.id)
