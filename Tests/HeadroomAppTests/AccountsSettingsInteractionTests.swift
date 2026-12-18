@@ -1717,27 +1717,32 @@ private final class GrokDeviceCodeSetupHarness {
 /// in both color schemes, rather than hitting the `default:` identity arm.
 @Suite(.sharedAppState) struct ProviderStyleIdentityTests {
     @Test func everyRegisteredProviderHasABrandIdentity() {
-        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity] {
-            #expect(ProviderStyle.svgResourceName(for: id, scheme: .light) != nil, "\(id.raw) light mark")
-            #expect(ProviderStyle.svgResourceName(for: id, scheme: .dark) != nil, "\(id.raw) dark mark")
+        for id in [ProviderID.claude, .codex, .grok, .cursor, .copilot, .opencode, .antigravity, .muse] {
+            #expect(ProviderStyle.artworkFilename(for: id, scheme: .light) != nil, "\(id.raw) light mark")
+            #expect(ProviderStyle.artworkFilename(for: id, scheme: .dark) != nil, "\(id.raw) dark mark")
             #expect(ProviderStyle.accent(for: id) != Color.secondary, "\(id.raw) accent")
             #expect(ProviderStyle.symbol(for: id) != "circle.dashed", "\(id.raw) symbol")
         }
     }
 
     @Test func monochromeProvidersSelectSchemeSpecificMarks() {
-        #expect(ProviderStyle.svgResourceName(for: .grok, scheme: .light) == "grok-light")
-        #expect(ProviderStyle.svgResourceName(for: .grok, scheme: .dark) == "grok-dark")
-        #expect(ProviderStyle.svgResourceName(for: .cursor, scheme: .light) == "cursor-light")
-        #expect(ProviderStyle.svgResourceName(for: .cursor, scheme: .dark) == "cursor-dark")
-        #expect(ProviderStyle.svgResourceName(for: .copilot, scheme: .light) == "copilot-light")
-        #expect(ProviderStyle.svgResourceName(for: .copilot, scheme: .dark) == "copilot-dark")
-        #expect(ProviderStyle.svgResourceName(for: .opencode, scheme: .light) == "opencode-light")
-        #expect(ProviderStyle.svgResourceName(for: .opencode, scheme: .dark) == "opencode-dark")
-        #expect(ProviderStyle.svgResourceName(for: .antigravity, scheme: .light) == "antigravity-light")
-        #expect(ProviderStyle.svgResourceName(for: .antigravity, scheme: .dark) == "antigravity-dark")
-        #expect(ProviderStyle.svgResourceName(for: .muse, scheme: .light) == "muse-light")
-        #expect(ProviderStyle.svgResourceName(for: .muse, scheme: .dark) == "muse-dark")
+        #expect(ProviderStyle.artworkFilename(for: .grok, scheme: .light) == "grok-light.svg")
+        #expect(ProviderStyle.artworkFilename(for: .grok, scheme: .dark) == "grok-dark.svg")
+        #expect(ProviderStyle.artworkFilename(for: .cursor, scheme: .light) == "cursor-light.svg")
+        #expect(ProviderStyle.artworkFilename(for: .cursor, scheme: .dark) == "cursor-dark.svg")
+        #expect(ProviderStyle.artworkFilename(for: .copilot, scheme: .light) == "copilot-light.svg")
+        #expect(ProviderStyle.artworkFilename(for: .copilot, scheme: .dark) == "copilot-dark.svg")
+        #expect(ProviderStyle.artworkFilename(for: .opencode, scheme: .light) == "opencode-light.svg")
+        #expect(ProviderStyle.artworkFilename(for: .opencode, scheme: .dark) == "opencode-dark.svg")
+    }
+
+    @Test func colourMarksUseSeparateMonochromeAssets() {
+        for scheme in [ColorScheme.light, .dark] {
+            #expect(ProviderStyle.artworkFilename(for: .antigravity, scheme: scheme) == "antigravity-color.png")
+            #expect(ProviderStyle.artworkFilename(for: .muse, scheme: scheme) == "muse-color.svg")
+        }
+        #expect(HeadroomWidgetStyle.monochromeAssetName(for: "antigravity") == "AntigravityLockScreenMark")
+        #expect(HeadroomWidgetStyle.monochromeAssetName(for: "muse") == "MuseLockScreenMark")
     }
 
     /// U6 (OpenCode plan): the widget families and the Lock Screen read the asset catalog

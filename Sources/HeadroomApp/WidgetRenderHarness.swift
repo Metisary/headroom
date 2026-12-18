@@ -257,7 +257,7 @@ enum WidgetRenderHarness {
                     now: now, footerPrefix: job.geometry.footerPrefix, contentMargin: margin,
                     freshness: freshnessTreatment(job)
                 ) { id, markSize in
-                    ProviderLogoView(providerID: ProviderID(id), size: markSize)
+                    ProviderLogoView(providerID: ProviderID(id), size: markSize, monochrome: job.rendering == .monochrome)
                 }
             }
         }
@@ -612,8 +612,9 @@ private extension WidgetRenderHarness {
     /// KTD6/KTD7: the Mac has no asset catalog or `AccessoryWidgetBackground`, so marks are
     /// `ProviderLogoView` silhouettes and the backdrop is a same-weight translucent fill.
     static let lockArt = HeadroomWidgetLockScreenArt(
-        // KTD7: the brand-mark primitive masks this original Mac image into one ink.
-        mark: { id, size in AnyView(ProviderLogoView(providerID: ProviderID(id), size: size)) },
+        mark: { id, size in
+            AnyView(ProviderLogoView(providerID: ProviderID(id), size: size, monochrome: true))
+        },
         accessoryBackground: { AnyView(Color(white: 0.15)) }
     )
 

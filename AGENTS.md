@@ -768,16 +768,18 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   `.billingPeriod(label:duration:)` (`BillingPeriodWindowClassifier`), which the widget
   projector maps to `.other(label)`. Their brand marks are **monochrome**, so unlike the
   single-color Claude/Codex SVGs they ship a light/dark pair: the macOS popover selects by
-  `ColorScheme` (`ProviderStyle.svgResourceName(for:scheme:)` → `grok-light`/`grok-dark`,
+  `ColorScheme` (`ProviderStyle.artworkFilename(for:scheme:)` → `grok-light.svg`/`grok-dark.svg`,
   `cursor-*`), and the `BrandIcons.xcassets` imagesets carry a `luminosity` dark appearance
   so iOS and the widgets adapt natively. Accent/text-accent/optical-scale values are
   first-pass identity (Phase 2 owns visual density). OpenCode's mark is monochrome too and ships
-  the same pair (`opencode-light`/`opencode-dark`), and so does Antigravity's
-  (`antigravity-light`/`antigravity-dark`, LobeHub `@lobehub/icons-static-svg` 1.102.0, MIT). The
+  the same pair (`opencode-light`/`opencode-dark`). Muse and Antigravity use the LobeHub
+  `@lobehub/icons-static-svg` 1.107.0 colour marks in the popover, Settings, iOS app and
+  full-colour home widgets. Keep the original monochrome SVG pairs for the menu bar
+  (`BrandIconImage.vector`) and for the Lock Screen and
+  tinted or vibrant home widgets (`HeadroomWidgetStyle.monochromeAssetName`). The
   every-provider demo is `--demo six-providers` (popover) / the `sixProviders`
   `DemoScreenshotData` and companion demo variant (iOS widget and the Lock Screen demo); it now
-  carries all eight providers, Antigravity and Muse included, under the old name. Muse's mark is
-  monochrome too (`muse-light`/`muse-dark`, the same LobeHub package and version).
+  carries all eight providers, Antigravity and Muse included, under the old name.
   `five-providers`/`fiveProviders` keep Claude, Codex, Grok, Cursor and Copilot, and `multi-4`/`fourProviders` Claude, Codex, Grok and Cursor. `multi-5`
   means five accounts, not five providers.
 - Copilot reads the official CLI's own output and never sends a prompt (Nov 2026).

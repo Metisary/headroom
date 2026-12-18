@@ -101,7 +101,7 @@ struct WidgetWallView: View {
                                     recipe: LockScreenWidgetRecipe(style: style, family: .circle,
                                         providerChoice: lockProvider, state: lockState, now: now),
                                     art: HeadroomWidgetLockScreenArt(
-                                        mark: { id, size in AnyView(ProviderLogoView(providerID: id, size: size)) },
+                                        mark: HeadroomWidgetLockScreenArt.catalogMark,
                                         accessoryBackground: { AnyView(Color(white: 0.15)) })) { _ in Image(systemName: "circle") }
                                     .frame(width: side, height: side)
                                     .dynamicTypeSize(...DynamicTypeSize.xLarge)

@@ -1,17 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "muse-light.svg",
-      "idiom" : "universal"
-    },
-    {
-      "appearances" : [
-        {
-          "appearance" : "luminosity",
-          "value" : "dark"
-        }
-      ],
-      "filename" : "muse-dark.svg",
+      "filename" : "muse-color.svg",
       "idiom" : "universal"
     }
   ],

@@ -143,6 +143,15 @@ struct BrandColorValuesTests {
         }
     }
 
+    private struct BrandImageset: Decodable {
+        struct Appearance: Decodable { var appearance: String; var value: String }
+        struct Entry: Decodable { var filename: String?; var appearances: [Appearance]? }
+        struct Properties: Decodable { var preservesVector: Bool?
+            enum CodingKeys: String, CodingKey { case preservesVector = "preserves-vector-representation" } }
+        var images: [Entry]
+        var properties: Properties?
+    }
+
     /// U6 (OpenCode plan): iOS and both widget families never call a light/dark lookup; they
     /// read one imageset name and rely on its `luminosity` dark appearance. Each monochrome
     /// imageset must therefore list the light file as its default and the dark file under the
@@ -150,20 +159,12 @@ struct BrandColorValuesTests {
     @Test(arguments: [
         ("GrokBrandIcon", "grok"), ("CursorBrandIcon", "cursor"),
         ("CopilotBrandIcon", "copilot"), ("OpenCodeBrandIcon", "opencode"),
-        ("AntigravityBrandIcon", "antigravity"), ("MuseBrandIcon", "muse"),
+        ("AntigravityLockScreenMark", "antigravity"), ("MuseLockScreenMark", "muse"),
     ])
     func monochromeImagesetsPairTheirDarkFileUnderTheLuminosityAppearance(_ pair: (String, String)) throws {
         let imageset = brandCatalogDirectory.appendingPathComponent("\(pair.0).imageset")
         let contents = try Data(contentsOf: imageset.appendingPathComponent("Contents.json"))
-        struct Catalog: Decodable {
-            struct Appearance: Decodable { var appearance: String; var value: String }
-            struct Entry: Decodable { var filename: String?; var appearances: [Appearance]? }
-            struct Properties: Decodable { var preservesVector: Bool?
-                enum CodingKeys: String, CodingKey { case preservesVector = "preserves-vector-representation" } }
-            var images: [Entry]
-            var properties: Properties?
-        }
-        let catalog = try JSONDecoder().decode(Catalog.self, from: contents)
+        let catalog = try JSONDecoder().decode(BrandImageset.self, from: contents)
         let plain = catalog.images.filter { ($0.appearances ?? []).isEmpty }
         let dark = catalog.images.filter {
             ($0.appearances ?? []).contains { $0.appearance == "luminosity" && $0.value == "dark" }
@@ -178,6 +179,21 @@ struct BrandColorValuesTests {
             let bundleCopy = try Data(contentsOf: brandBundleDirectory.appendingPathComponent(file))
             #expect(catalogCopy == bundleCopy, "\(file) differs between the Mac bundle and the asset catalog")
         }
+    }
+
+    @Test(arguments: [
+        ("AntigravityBrandIcon", "antigravity-color.png"), ("MuseBrandIcon", "muse-color.svg"),
+    ])
+    func colourImagesetsUseTheSameArtworkAsTheMac(_ pair: (String, String)) throws {
+        let imageset = brandCatalogDirectory.appendingPathComponent("\(pair.0).imageset")
+        let contents = try Data(contentsOf: imageset.appendingPathComponent("Contents.json"))
+        let catalog = try JSONDecoder().decode(BrandImageset.self, from: contents)
+        #expect(catalog.images.map(\.filename) == [pair.1])
+        #expect(catalog.images.allSatisfy { ($0.appearances ?? []).isEmpty })
+        #expect((catalog.properties?.preservesVector ?? false) == pair.1.hasSuffix(".svg"))
+        let catalogCopy = try Data(contentsOf: imageset.appendingPathComponent(pair.1))
+        let bundleCopy = try Data(contentsOf: brandBundleDirectory.appendingPathComponent(pair.1))
+        #expect(catalogCopy == bundleCopy)
     }
 
     /// R2C15: at critical the *track* takes the critical hue at a fixed lightness, because
@@ -1188,7 +1204,7 @@ private let repositoryRoot = URL(fileURLWithPath: #filePath)
 private let brandBundleDirectory = repositoryRoot.appendingPathComponent("Sources/HeadroomApp/Resources/BrandIcons")
 private let brandCatalogDirectory = repositoryRoot.appendingPathComponent("Sources/HeadroomSharedResources/BrandIcons.xcassets")
 
-/// Both shipped copies of each monochrome mark:the SwiftPM resource bundle the Mac popover
+/// Both shipped copies of each monochrome mark: the SwiftPM resource bundle the Mac app
 /// reads, and the asset catalog iOS and the widget families read (whose `luminosity` dark
 /// appearance pairing is what makes the light/dark pair adapt natively).
 private let monochromeMarkFiles: [(URL, Bool)] = {
@@ -1217,12 +1233,12 @@ private let monochromeMarkFiles: [(URL, Bool)] = {
         (catalog.appendingPathComponent("OpenCodeBrandIcon.imageset/opencode-light.svg"), false),
         (appIcons.appendingPathComponent("antigravity-dark.svg"), true),
         (appIcons.appendingPathComponent("antigravity-light.svg"), false),
-        (catalog.appendingPathComponent("AntigravityBrandIcon.imageset/antigravity-dark.svg"), true),
-        (catalog.appendingPathComponent("AntigravityBrandIcon.imageset/antigravity-light.svg"), false),
+        (catalog.appendingPathComponent("AntigravityLockScreenMark.imageset/antigravity-dark.svg"), true),
+        (catalog.appendingPathComponent("AntigravityLockScreenMark.imageset/antigravity-light.svg"), false),
         (appIcons.appendingPathComponent("muse-dark.svg"), true),
         (appIcons.appendingPathComponent("muse-light.svg"), false),
-        (catalog.appendingPathComponent("MuseBrandIcon.imageset/muse-dark.svg"), true),
-        (catalog.appendingPathComponent("MuseBrandIcon.imageset/muse-light.svg"), false),
+        (catalog.appendingPathComponent("MuseLockScreenMark.imageset/muse-dark.svg"), true),
+        (catalog.appendingPathComponent("MuseLockScreenMark.imageset/muse-light.svg"), false),
     ]
 }()
 

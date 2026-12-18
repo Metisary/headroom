@@ -9,8 +9,17 @@ import HeadroomCore
 /// SF Symbol so Claude and Codex cards are distinguishable at a glance. Static only —
 /// no pulsing/animated indicators (user's standing rule).
 public enum ProviderStyle {
-    /// Claude and Codex ship a single color mark that reads on both schemes; Grok and
-    /// Cursor are monochrome brands, so they carry a light/dark SVG pair selected here.
+    /// Popover and Settings artwork. The menu bar needs the original vector coverage.
+    public static func artworkFilename(for id: ProviderID, scheme: ColorScheme) -> String? {
+        switch id {
+        case .antigravity: "antigravity-color.png"
+        case .muse: "muse-color.svg"
+        default: svgResourceName(for: id, scheme: scheme).map { $0 + ".svg" }
+        }
+    }
+
+    /// CA-MB1: the menu bar draws these paths in its own ink. The asset catalog carries the
+    /// same art for the Lock Screen and tinted widgets.
     public static func svgResourceName(for id: ProviderID, scheme: ColorScheme) -> String? {
         switch id {
         case .claude: return "claude-color"

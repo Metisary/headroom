@@ -79,14 +79,7 @@ struct HeadroomLockScreenWidgetView: View {
     /// KTD7: the existing brand assets as template silhouettes; `AccessoryWidgetBackground`
     /// is the system's own backdrop for circles and the Liquid Strip.
     private static let art = HeadroomWidgetLockScreenArt(
-        mark: { id, slot in
-            let dimensions = HeadroomBrandMark.markSize(for: id, slot: Double(slot))
-            let image = HeadroomWidgetStyle.assetName(for: id).map { Image($0) }
-                ?? Image(systemName: HeadroomWidgetStyle.symbol(for: id))
-            return AnyView(image.resizable().renderingMode(.template).scaledToFit()
-                .frame(width: dimensions.width, height: dimensions.height)
-                .frame(width: slot, height: slot))
-        },
+        mark: HeadroomWidgetLockScreenArt.catalogMark,
         accessoryBackground: { AnyView(AccessoryWidgetBackground()) }
     )
 }

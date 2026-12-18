@@ -15,6 +15,16 @@ public struct HeadroomWidgetLockScreenArt {
         self.mark = mark
         self.accessoryBackground = accessoryBackground
     }
+
+    /// KTD7: the iOS widget and its demo both use the catalog's template silhouettes.
+    public static func catalogMark(_ id: String, slot: CGFloat) -> AnyView {
+        let dimensions = HeadroomBrandMark.markSize(for: id, slot: Double(slot))
+        let image = HeadroomWidgetStyle.monochromeAssetName(for: id).map { Image($0) }
+            ?? Image(systemName: HeadroomWidgetStyle.symbol(for: id))
+        return AnyView(image.resizable().renderingMode(.template).scaledToFit()
+            .frame(width: dimensions.width, height: dimensions.height)
+            .frame(width: slot, height: slot))
+    }
 }
 
 /// KTD3/KTD6: the one public entry. It lays out the recipe and makes no policy decisions;

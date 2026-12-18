@@ -21,6 +21,15 @@ public enum HeadroomWidgetStyle {
         }
     }
 
+    /// The one-ink art for the Lock Screen and for tinted or vibrant home widgets.
+    public static func monochromeAssetName(for id: String) -> String? {
+        switch id {
+        case ProviderID.antigravity.raw: "AntigravityLockScreenMark"
+        case ProviderID.muse.raw: "MuseLockScreenMark"
+        default: assetName(for: id)
+        }
+    }
+
     public static func accent(for id: String) -> Color {
         switch id {
         case ProviderID.claude.raw: return Color(widgetInk: HeadroomBrandColorValues.claude)
@@ -108,6 +117,7 @@ public enum HeadroomWidgetStyle {
 }
 
 public struct HeadroomWidgetProviderIcon: View {
+    @HeadroomWidgetRendering private var rendering
     private let providerID: String
     private let size: CGFloat
 
@@ -128,9 +138,14 @@ public struct HeadroomWidgetProviderIcon: View {
         let mark = HeadroomBrandMark.markSize(for: providerID, slot: Double(size))
         let markWidth = CGFloat(mark.width)
         let markHeight = CGFloat(mark.height)
-        if let assetName = HeadroomWidgetStyle.assetName(for: providerID) {
+        // Muse's and Antigravity's dark gradients nearly vanish when the system desaturates them.
+        let assetName = rendering == .monochrome
+            ? HeadroomWidgetStyle.monochromeAssetName(for: providerID)
+            : HeadroomWidgetStyle.assetName(for: providerID)
+        if let assetName {
             Image(assetName)
                 .resizable()
+                .interpolation(.high)
                 .widgetAccentedRenderingMode(.desaturated)
                 .scaledToFit()
                 .frame(width: markWidth, height: markHeight)
