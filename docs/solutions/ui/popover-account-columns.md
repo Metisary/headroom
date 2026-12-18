@@ -48,6 +48,13 @@ width and sampled its frame every 8ms with `CGWindowListCopyWindowInfo`.
 - **Plan when the popover closes.** `PopoverPlanModel.popoverDidClose()` bumps the generation and
   replans from the heights just drawn, so the next open already has the right width. A first open
   after launch, an account-set change, and a layout change still plan after one measuring pass.
+- **Count each provider heading once per fragment.** In Standard Micro, pass the 25pt heading
+  as `fragmentHeader` on account slots. The second piece repeats just the name. The first
+  owns the count, any combined percentage and any separately measured recovery notice.
+  `StandardCardRecipe` resolves against all the provider's rows before the split. Its one-line
+  accounts start at 18pt with a 7pt gap. Expanding a row changes the next close's measurements
+  without moving accounts between columns mid-refresh. The v2 saved heights ignore older
+  measurements that included the former row spacing.
 - **Fit a narrower window explicitly.** `PopoverView.fitPopoverWindow(columns:)` sets the window
   frame's width (left edge kept, shadow invalidated) when the plan narrows — on close, while the
   window is hidden, and on a narrowing while open. Widening is left to `MenuBarExtra`.
