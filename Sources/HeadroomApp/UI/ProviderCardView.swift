@@ -639,6 +639,10 @@ struct ProviderCardView: View {
         // P4C: the card's actions end in one leading row, and `CardActionRow` owns R4A's 12pt
         // above it — so this stack no longer spaces its own children.
         VStack(alignment: .leading, spacing: 0) {
+            if standardMicro && hasGuidedSetup {
+                accountIdentityRow(for: primaryEntry)
+                    .padding(.bottom, SetupCardMetrics.leadGap)
+            }
             singleAccountContentGroup
             if let activeSetupAccount, !singleAccountWaitingLineHostsStop, !singleAccountSetupCardHostsStop {
                 // B3X: this row follows whichever body rendered above it, and the four
@@ -665,14 +669,12 @@ struct ProviderCardView: View {
 
     /// B3X: mirrors the branch order of `singleAccountContent` exactly — change one and the
     /// other has to move with it, or the Stop Waiting chip drifts off the card's own axis.
+    private var hasGuidedSetup: Bool {
+        claudeSessionOwnedState != nil || claudeGuidedSetupOutcome != nil || snapshot.codexConnectionAction != nil
+    }
+
     private var singleAccountLabelInset: CGFloat {
-        if claudeSessionOwnedState != nil
-            || claudeGuidedSetupOutcome != nil
-            || snapshot.codexConnectionAction != nil {
-            0
-        } else {
-            IdentityRowMetrics.meterContentInset
-        }
+        hasGuidedSetup ? 0 : IdentityRowMetrics.meterContentInset
     }
 
     /// V13b: true while the single-account recovery body is showing `CardRowWaitingLine`,
@@ -2080,6 +2082,24 @@ enum CardRowMetrics {
 
 private extension EnvironmentValues {
     @Entry var standardMicroCard = false
+}
+
+/// In Standard Micro the identity row already owns the provider mark and title.
+/// The guided card keeps its action or waiting status, including the loading vessel.
+struct GuidedSetupTitle<Content: View>: View {
+    let providerID: ProviderID
+    @ViewBuilder let content: Content
+    @Environment(\.standardMicroCard) private var standardMicro
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !standardMicro {
+                ProviderLogoView(providerID: providerID, size: 20)
+            }
+            content
+        }
+        .font(.system(size: standardMicro ? 13 : 15, weight: .semibold))
+    }
 }
 
 private struct CardRowAxis: ViewModifier {

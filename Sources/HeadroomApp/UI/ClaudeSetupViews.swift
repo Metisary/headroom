@@ -357,13 +357,11 @@ struct ClaudeConnectCard: View {
     var body: some View {
         let dark = scheme == .dark
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .claude, size: 20)
+            GuidedSetupTitle(providerID: .claude) {
                 // R2C6: one title in both branches. The card used to say "Sign in to Claude"
                 // for a login and "Connect Claude" for a workspace approval — two verbs for
                 // the same guided handoff, in the same card, on the same run.
                 Text(ProviderSignInCopy.cardTitle(for: .claude))
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
             }
             // CA-P9 (COPY-05): the program is Claude Code, named the way Core names it.
@@ -563,8 +561,7 @@ struct ClaudeWaitingCard: View {
     var body: some View {
         let dark = scheme == .dark
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .claude, size: 20)
+            GuidedSetupTitle(providerID: .claude) {
                 if content.showsProgress {
                     let loading = content.loadingMotion(reduceMotion: reduceMotion)
                     // R7: a persistent vessel occupies the old title indicator's slot.
@@ -572,7 +569,6 @@ struct ClaudeWaitingCard: View {
                                       motion: loading.motion, width: 10, height: 16, columns: 4, rows: 8)
                 }
                 Text(content.title)
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
                     .fixedSize(horizontal: false, vertical: true)
             }
