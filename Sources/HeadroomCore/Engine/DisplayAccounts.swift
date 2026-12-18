@@ -178,3 +178,145 @@ extension SetupSessionState {
         }
     }
 }
+
+// MARK: - Menu bar
+
+public enum MenuBarPillID: Hashable, Sendable {
+    case automatic
+    case provider(ProviderID)
+    case account(AccountKey)
+
+    var loadingID: String {
+        switch self {
+        case .automatic: "automatic"
+        case .provider(let id): id.raw
+        case .account(let key): key.description
+        }
+    }
+}
+
+/// A provider's resolved figure before formatting. A combined figure has no single reset.
+public struct MenuBarPill: Equatable, Sendable {
+    public let id: MenuBarPillID
+    public let providerID: ProviderID
+    public let remaining: Double?
+    public let kind: WindowKind?
+    public let contributors: [AccountKey]
+    public let isLiveReading: Bool
+    public let needsAttention: Bool
+    public let awaitingFirstReading: Bool
+    let sources: [AccountKey]
+    let singleWindow: UsageWindow?
+
+    /// Keep the KTD6.2 display contract for an individual window. For a mean, round
+    /// remaining once before taking the complement so Left and Used add up to 100.
+    func value(_ mode: UsagePercentageMode) -> Double? {
+        if let singleWindow { return UsageMeterReading(window: singleWindow).percentage(for: mode) }
+        guard let rounded = remaining?.rounded() else { return nil }
+        return mode == .used ? 100 - rounded : rounded
+    }
+
+    public func percentage(_ mode: UsagePercentageMode) -> Int? {
+        value(mode).map { Int($0.rounded()) }
+    }
+}
+
+/// P2 takes the display projection after merging logins and the same visible windows as the popover.
+public struct MenuBarAccountResolver {
+    private struct Account {
+        let key: AccountKey
+        let snapshot: UsageSnapshot
+        let windows: [UsageWindow]
+    }
+
+    private struct Reading {
+        let key: AccountKey
+        let window: UsageWindow
+        let live: Bool
+    }
+
+    private let providerID: ProviderID
+    private let accounts: [Account]
+
+    public init(display: DisplayAccountsProjection, snapshot: (AccountKey) -> UsageSnapshot) {
+        providerID = display.providerID
+        var rows = display.rows.filter { !$0.isRemembered }
+        if let index = rows.firstIndex(where: { $0.key == display.primaryKey }), index != 0 {
+            let main = rows.remove(at: index)
+            rows.insert(main, at: 0)
+        }
+        accounts = rows.map { row in
+            let snapshot = snapshot(row.key)
+            let windows = DisplayMergePlanner.isReadable(snapshot.freshness)
+                ? snapshot.windows.filter { !$0.freshness.isUnavailable && $0.utilization.isFinite } : []
+            return Account(key: row.key, snapshot: snapshot, windows: windows)
+        }
+    }
+
+    var hasPending: Bool { accounts.contains { $0.snapshot.freshness == .pending } }
+    var hasMultipleAccounts: Bool { accounts.count > 1 }
+
+    var windows: [UsageWindow] {
+        var seen = Set<String>()
+        return accounts.flatMap(\.windows).filter { seen.insert($0.kind.persistentID).inserted }
+    }
+
+    func unavailableWindow(for choice: MenuBarWindowChoice) -> UsageWindow? {
+        accounts.lazy.filter { !$0.windows.isEmpty }.flatMap(\.snapshot.windows)
+            .first { choice.matches($0.kind) && $0.freshness.isUnavailable }
+    }
+
+    public func pills(mode: MenuBarAccountMode, choice: MenuBarWindowChoice) -> [MenuBarPill] {
+        let attention = accounts.contains { account in
+            if case .stale(let reason) = account.snapshot.freshness { return reason.isPermanent }
+            return false
+        }
+        let separate = mode == .each && hasMultipleAccounts
+        let candidates = mode == .main ? accounts.prefix(1) : accounts[...]
+        var readings = candidates.compactMap { account -> Reading? in
+            guard let window = account.windows.first(where: { choice.matches($0.kind) })
+                ?? account.windows.min(by: { $0.percentRemaining < $1.percentRemaining }) else { return nil }
+            return Reading(key: account.key, window: window, live: account.snapshot.freshness == .live)
+        }
+        if mode == .average || mode == .best {
+            let matches = readings.filter { choice.matches($0.window.kind) }
+            if !matches.isEmpty { readings = matches }
+        }
+        if mode == .best, let best = readings.max(by: { $0.window.percentRemaining < $1.window.percentRemaining }) {
+            readings = [best]
+        }
+
+        guard !readings.isEmpty else {
+            let pending = candidates.filter { $0.snapshot.freshness == .pending }.map(\.key)
+            let sources = pending.isEmpty ? candidates.map(\.key) : pending
+            return [MenuBarPill(id: separate ? sources.first.map(MenuBarPillID.account) ?? .provider(providerID) : .provider(providerID),
+                                providerID: providerID, remaining: nil, kind: nil, contributors: [],
+                                isLiveReading: false, needsAttention: attention, awaitingFirstReading: !pending.isEmpty,
+                                sources: sources, singleWindow: nil)]
+        }
+        let groups = separate ? readings.map { [$0] } : [readings]
+        return groups.enumerated().map { index, group in
+            let first = group[0]
+            let kind = first.window.kind
+            let shared = group.allSatisfy { $0.window.kind.persistentID == kind.persistentID }
+            let remaining = group.reduce(0.0) { $0 + $1.window.percentRemaining } / Double(group.count)
+            let keys = group.map(\.key)
+            return MenuBarPill(id: separate ? .account(first.key) : .provider(providerID),
+                               providerID: providerID, remaining: remaining, kind: shared ? kind : nil,
+                               contributors: keys, isLiveReading: group.contains(where: \.live),
+                               needsAttention: index == 0 && attention, awaitingFirstReading: false,
+                               sources: keys, singleWindow: group.count == 1 ? first.window : nil)
+        }
+    }
+
+    /// Reserve one slot per selected provider, including a provider waiting for its first reading.
+    static func capped(_ groups: [[MenuBarPill]]) -> [MenuBarPill] {
+        let selected = groups.prefix(UsageStore.maximumMenuBarPills)
+        var extras = UsageStore.maximumMenuBarPills - selected.count
+        return selected.flatMap { group in
+            let shown = group.prefix(1 + extras)
+            extras -= shown.count - 1
+            return shown
+        }
+    }
+}

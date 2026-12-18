@@ -1,5 +1,10 @@
 import Foundation
 
+/// Mac menu bar only. The companion strip and widgets follow the main account.
+public enum MenuBarAccountMode: String, CaseIterable, Sendable {
+    case average, best, each, main
+}
+
 /// UserDefaults-backed preferences (U8). Renewal dates and poll interval are
 /// non-secret, so they live here, not the Keychain (KTD4). The `Preferences` type
 /// lands early (with U2) because U6 reads the interval and U7 reads renewal dates.
@@ -20,6 +25,7 @@ public struct Preferences: @unchecked Sendable { // UserDefaults is thread-safe
         static let meterFormat = "meterFormat"
         static let meterShape = "meterShape"
         static let meterFill = "meterFill"
+        static let menuBarAccountMode = "menuBarAccountMode"
         static let menuBarFillSource = "menuBarFillSource"
         static let menuBarFillProviders = "menuBarFillProviders"
         static let menuBarProviderOrder = "menuBarProviderOrder"
@@ -73,6 +79,11 @@ public struct Preferences: @unchecked Sendable { // UserDefaults is thread-safe
             return preference
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.appearancePreference) }
+    }
+
+    public var menuBarAccountMode: MenuBarAccountMode {
+        get { defaults.string(forKey: Key.menuBarAccountMode).flatMap(MenuBarAccountMode.init(rawValue:)) ?? .average }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.menuBarAccountMode) }
     }
 
     public var showMenuBarPercentage: Bool {
