@@ -928,6 +928,9 @@ struct PillValueMenu: View {
 
     /// Carried over from the old per-provider list's help line, now the menu's tooltip.
     private var note: String? {
+        if fallsBackToMixedLimits {
+            return "Showing each account’s closest limit while \(selection.kind?.spokenName ?? selection.title) isn’t reported."
+        }
         guard let resolved else { return nil }
         if selection == .closest {
             return "Following \(resolved.spokenName), the lowest right now."

@@ -647,8 +647,10 @@ public final class UsageStore {
     /// default following the pill count. The automatic summary ignores this
     /// (`MenuBarMeter.showsMark`).
     public var menuBarShowsMarks: Bool {
-        MenuBarMarksPolicy.explicitPillsMarked(
-            preference: menuBarMarksPreference, explicitPillCount: menuBarMeters.count)
+        let selected = selectedMenuBarProviders.count
+        // Every provider has a pill, so only a lone one needs its accounts counted.
+        let pills = selected == 1 && menuBarMarksPreference == nil ? menuBarMeters.count : selected
+        return MenuBarMarksPolicy.explicitPillsMarked(preference: menuBarMarksPreference, explicitPillCount: pills)
     }
 
     public func setUsagePercentageMode(_ mode: UsagePercentageMode) {
@@ -836,9 +838,9 @@ public final class UsageStore {
         let isPending = windows.isEmpty && resolver.hasPending
         if case .window = choice, chosenMenuBarWindowProviders.contains(id) || isPending,
            !windows.contains(where: { choice.matches($0.kind) }) {
-            options.append(MenuBarWindowOption(choice: choice, window: resolver.unavailableWindow(for: choice)))
+            options.append(MenuBarWindowOption(choice: choice, window: nil))
         }
-        if options.compactMap(\.window).count > 1 || choice == .closest || isPending {
+        if windows.count > 1 || choice == .closest || isPending {
             options.append(MenuBarWindowOption(choice: .closest, window: nil))
         }
         return options
@@ -1043,9 +1045,9 @@ public final class UsageStore {
     }
 
     public func menuBarProbeEnds(_ meters: [MenuBarMeter]) -> [MenuBarPillID: Date] {
-        Dictionary(uniqueKeysWithValues: meters.compactMap { meter in
+        Dictionary(meters.compactMap { meter in
             refreshKeys(for: meter.sources).compactMap { lastProbeEndTimes[$0] }.max().map { (meter.id, $0) }
-        })
+        }, uniquingKeysWith: max)
     }
 
     /// W4: how the footer receipt names an account — the provider alone while it has one
@@ -1659,7 +1661,7 @@ public final class UsageStore {
             detail += ", average of \(pill.contributors.count) accounts"
         } else if let key = pill.contributors.first {
             let rows = displayAccounts(for: id).filter { !$0.isRemembered }
-            if rows.count > 1, let account = rows.first(where: { $0.key == key })?.account {
+            if menuBarAccountMode != .main, rows.count > 1, let account = rows.first(where: { $0.key == key })?.account {
                 let title = desktopAccountName(for: account)
                 let best = menuBarAccountMode == .best || (automatic && menuBarAccountMode == .each)
                 detail += best ? ", best account, \(title)" : ", \(title)"

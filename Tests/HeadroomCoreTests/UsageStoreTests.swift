@@ -2458,6 +2458,26 @@ struct UsageStoreTests {
         #expect(store.resolvedMenuBarWindowKind(for: .claude) == nil)
     }
 
+    /// A live reply with no numbers keeps its limits in the picker, marked unavailable.
+    @Test func limitsWithoutANumberStayInThePicker() async {
+        func option(_ used: Double, _ kind: WindowKind, unavailable: Bool) -> UsageWindow {
+            UsageWindow(kind: kind, utilization: used, resetsAt: reset,
+                        freshness: unavailable ? .unavailable(since: reset) : .live)
+        }
+        for fiveHourUnavailable in [true, false] {
+            let store = UsageStore(providers: [
+                StubProvider(id: .claude, displayName: "Claude", snapshot: .live(.claude, windows: [
+                    option(0, .fiveHour, unavailable: fiveHourUnavailable), option(0, .weekly, unavailable: true),
+                ])),
+            ], preferences: freshPreferences())
+            await store.refreshAll()
+            let options = store.menuBarWindowOptions(for: .claude)
+            #expect(options.map(\.title) == ["5-hour", "Weekly", "Closest to limit"])
+            #expect(options[1].window?.freshness.isUnavailable == true)
+            #expect(store.menuBarWindowPickerSelection(for: .claude) == .weekly)
+        }
+    }
+
     @Test func explicitlyChosenUnavailableRowStaysListedAndSelected() async {
         let preferences = freshPreferences()
         let fable = MenuBarWindowChoice.window(id: "other:Weekly (Fable)")

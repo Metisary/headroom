@@ -52,7 +52,10 @@ final class MenuBarSlosh {
         let changedSources = Set(meters.compactMap { meter -> MeterKey? in
             let key = Self.key(for: meter, automatic: automatic)
             guard let old = previous[key], old.sources != meter.sources else { return nil }
-            return key
+            // One of the accounts a ghost was waiting on has landed. That is an arrival, not a switch.
+            let landed = old.awaitingFirstReading && !meter.sources.isEmpty
+                && Set(meter.sources).isSubset(of: old.sources)
+            return landed ? nil : key
         })
         endedAt = endedAt.filter { visible.contains($0.key) && !changedSources.contains($0.key) }
         for key in updating.subtracting(next) where visible.contains(key) && !changedSources.contains(key) {

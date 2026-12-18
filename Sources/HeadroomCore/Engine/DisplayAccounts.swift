@@ -262,16 +262,15 @@ public struct MenuBarAccountResolver {
     var hasPending: Bool { accounts.contains { $0.snapshot.freshness == .pending } }
     var hasMultipleAccounts: Bool { accounts.count > 1 }
 
+    /// Every limit a readable account reports, unavailable ones included so the picker can say so.
+    /// An account that has a number for a limit stands in for one that doesn't.
     var windows: [UsageWindow] {
+        let readable = accounts.map(\.snapshot).filter { DisplayMergePlanner.isReadable($0.freshness) }
+        let usable = readable.flatMap(Self.usableWindows)
         var seen = Set<String>()
-        let union = accounts.flatMap { Self.usableWindows(in: $0.snapshot) }
-            .filter { seen.insert($0.kind.persistentID).inserted }
+        let union = readable.flatMap(\.windows).filter { seen.insert($0.kind.persistentID).inserted }
+            .map { window in usable.first { $0.kind.persistentID == window.kind.persistentID } ?? window }
         return accounts.first?.snapshot.replacingWindows(union).fiveHourFirst().windows ?? []
-    }
-
-    func unavailableWindow(for choice: MenuBarWindowChoice) -> UsageWindow? {
-        accounts.lazy.filter { !Self.usableWindows(in: $0.snapshot).isEmpty }.flatMap(\.snapshot.windows)
-            .first { choice.matches($0.kind) && $0.freshness.isUnavailable }
     }
 
     public func pills(mode: MenuBarAccountMode, choice: MenuBarWindowChoice) -> [MenuBarPill] {

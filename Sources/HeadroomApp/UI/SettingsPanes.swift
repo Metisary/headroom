@@ -398,11 +398,13 @@ struct MenuBarSettingsPane: View {
     }
 
     private var preview: some View {
-        VStack(alignment: .leading, spacing: SettingsMetrics.labelToStackedControl) {
+        // Read once: each read resolves every account of the chosen providers.
+        let meters = store.menuBarMeters
+        return VStack(alignment: .leading, spacing: SettingsMetrics.labelToStackedControl) {
             HStack(alignment: .firstTextBaseline) {
                 SettingsGroupLabel("Menu bar preview")
                 Spacer(minLength: 8)
-                let count = selected.isEmpty ? 0 : store.menuBarMeters.count
+                let count = selected.isEmpty ? 0 : meters.count
                 Text(isAuto ? "Automatic summary" : count == 1 ? "1 pill" : "\(count) pills")
                     .font(SettingsType.help)
                     .foregroundStyle(.secondary)
@@ -414,10 +416,10 @@ struct MenuBarSettingsPane: View {
             // samples do: standard if it fits, the compact metrics if they fit, and only past
             // that a scrolling strip whose leading edge fades out rather than cutting a glyph.
             ViewThatFits(in: .horizontal) {
-                previewStrip(metrics: .standard)
-                previewStrip(metrics: .compact)
+                previewStrip(meters, metrics: .standard)
+                previewStrip(meters, metrics: .compact)
                 ScrollView(.horizontal) {
-                    previewStrip(metrics: .compact)
+                    previewStrip(meters, metrics: .compact)
                 }
                 .defaultScrollAnchor(.trailing)
                 .scrollIndicators(.hidden)
@@ -449,15 +451,15 @@ struct MenuBarSettingsPane: View {
     /// choice. Always the production renderer. MS2 (2026-09-25 motion audit): the old and new
     /// pill crossfade in place, trailing-aligned, so a pill edit no longer hard-swaps the
     /// strip while the cards below it glide.
-    private func previewStrip(metrics: MenuBarPillMetrics) -> some View {
+    private func previewStrip(_ meters: [MenuBarMeter], metrics: MenuBarPillMetrics) -> some View {
         let previewKey = MenuBarPreviewKey(
-            meters: store.menuBarMeters,
+            meters: meters,
             showsPercentage: store.showMenuBarPercentage,
             showsMarks: store.menuBarShowsMarks
         )
         return ZStack(alignment: .trailing) {
             MenuBarPreviewPill(
-                meters: store.menuBarMeters,
+                meters: meters,
                 showsPercentage: store.showMenuBarPercentage,
                 metrics: metrics,
                 showsMarks: store.menuBarShowsMarks

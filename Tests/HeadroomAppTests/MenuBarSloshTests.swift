@@ -53,6 +53,29 @@ import HeadroomCore
         #expect(motion.presentation(for: live, automatic: true, at: start).ink == .printing(frame: 0))
     }
 
+    /// A ghost waits on several accounts, and the first to land prints, whether the
+    /// accounts belong to one provider or to the automatic summary's candidates.
+    @Test(arguments: [true, false])
+    func theFirstOfSeveralAwaitedAccountsPrintsAndFinishesItsWave(automatic: Bool) {
+        let other = AccountKey(providerID: automatic ? .codex : .claude, accountID: AccountID("work"))
+        func pill(_ sources: [AccountKey], live: Bool) -> MenuBarMeter {
+            MenuBarMeter(summary: .init(text: "73%", providerID: .claude, detail: "Claude", isNeutral: !live),
+                         fill: nil, awaitingFirstReading: !live, isLiveReading: live,
+                         isAutomaticSummary: automatic, sources: sources)
+        }
+        let motion = MenuBarSlosh(autoTick: false)
+        let ghost = pill([key, other], live: false)
+        motion.update(meters: [ghost], automatic: automatic, updating: [ghost.id], reduceMotion: false, at: start)
+        let landed = pill([key], live: true)
+        motion.update(meters: [landed], automatic: automatic, updating: [], reduceMotion: false, at: start)
+        #expect(motion.presentation(for: landed, automatic: automatic, at: start).ink == .printing(frame: 0))
+        #expect(motion.presentation(for: landed, automatic: automatic, at: start).wavePhase != nil)
+        // A later change of contributors is not an arrival.
+        let both = pill([key, other], live: true)
+        motion.update(meters: [both], automatic: automatic, updating: [], reduceMotion: false, at: start.addingTimeInterval(2))
+        #expect(motion.presentation(for: both, automatic: automatic, at: start.addingTimeInterval(2)).ink == .solid)
+    }
+
     @Test func automaticPendingPillFinishesItsFinalActiveProbeWave() {
         let motion = MenuBarSlosh(autoTick: false)
         let pending = meter(pending: true, provider: nil)
@@ -336,7 +359,7 @@ struct MenuBarAccountRenderTests {
                             let plain = MenuBarLabelRenderer.render(meters: meters, showsPercentage: true, palette: palette)
                             #expect(result.image.size.width - plain.image.size.width == 16)
                         case .main:
-                            #expect(result.tooltip == "Codex weekly, Main, 0% left")
+                            #expect(result.tooltip == "Codex weekly, 0% left")
                         }
                     }
                     if let output {
