@@ -15,8 +15,8 @@ Headroom bundles these marks to identify each provider.
 The popover, Settings, iOS app and full-colour home widgets use the colour marks for Claude,
 Codex, Muse and Antigravity. Grok, Cursor, GitHub Copilot and OpenCode use light and dark SVGs.
 The Mac selects these by colour scheme. The asset catalog uses the dark luminosity appearance.
-The menu bar and Lock Screen still use the monochrome Muse and Antigravity vectors. The catalog
-keeps those pairs in `MuseLockScreenMark` and `AntigravityLockScreenMark`.
+The menu bar, the Lock Screen and tinted or vibrant home widgets still use the monochrome Muse
+and Antigravity vectors. The catalog keeps those pairs in `MuseLockScreenMark` and `AntigravityLockScreenMark`.
 
 OA2 keeps each image trimmed to the bounds of its ink. `HeadroomBrandMark` sizes the larger
 dimension at 13/15 of the slot before optical correction, preserves the aspect ratio and centres

@@ -257,7 +257,7 @@ enum WidgetRenderHarness {
                     now: now, footerPrefix: job.geometry.footerPrefix, contentMargin: margin,
                     freshness: freshnessTreatment(job)
                 ) { id, markSize in
-                    ProviderLogoView(providerID: ProviderID(id), size: markSize)
+                    ProviderLogoView(providerID: ProviderID(id), size: markSize, monochrome: job.rendering == .monochrome)
                 }
             }
         }
@@ -613,7 +613,7 @@ private extension WidgetRenderHarness {
     /// `ProviderLogoView` silhouettes and the backdrop is a same-weight translucent fill.
     static let lockArt = HeadroomWidgetLockScreenArt(
         mark: { id, size in
-            AnyView(ProviderLogoView(providerID: ProviderID(id), size: size, isLockScreenMask: true))
+            AnyView(ProviderLogoView(providerID: ProviderID(id), size: size, monochrome: true))
         },
         accessoryBackground: { AnyView(Color(white: 0.15)) }
     )

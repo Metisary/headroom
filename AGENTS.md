@@ -775,7 +775,8 @@ in Terminal and never owns the browser callback, token refresh, or auth-file wri
   the same pair (`opencode-light`/`opencode-dark`). Muse and Antigravity use the LobeHub
   `@lobehub/icons-static-svg` 1.107.0 colour marks in the popover, Settings, iOS app and
   full-colour home widgets. Keep the original monochrome SVG pairs for the menu bar
-  (`BrandIconImage.vector`) and Lock Screen (`HeadroomWidgetStyle.lockScreenAssetName`). The
+  (`BrandIconImage.vector`) and for the Lock Screen and
+  tinted or vibrant home widgets (`HeadroomWidgetStyle.monochromeAssetName`). The
   every-provider demo is `--demo six-providers` (popover) / the `sixProviders`
   `DemoScreenshotData` and companion demo variant (iOS widget and the Lock Screen demo); it now
   carries all eight providers, Antigravity and Muse included, under the old name.

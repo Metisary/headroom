@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import HeadroomCore
+import SwiftUI
 import Testing
 @testable import Headroom
 
@@ -109,21 +110,26 @@ struct BrandMarkInkTests {
         #expect(abs(measured - declared) / declared < 0.01, "\(pair.1): art \(measured), table \(declared)")
     }
 
+    /// Both official marks have saturated blue ink, absent from the grey templates.
+    @MainActor
+    private static func hasBlue(_ image: NSImage) throws -> Bool {
+        let bitmap = try MenuBarMarkRenderTests.bitmap(image, scale: 1)
+        let pixels = try #require(bitmap.bitmapData)
+        return (0..<bitmap.pixelsHigh).contains { y in
+            (0..<bitmap.pixelsWide).contains { x in
+                let i = y * bitmap.bytesPerRow + x * 4
+                return Int(pixels[i + 2]) - Int(pixels[i]) > 100
+            }
+        }
+    }
+
     @MainActor
     @Test(arguments: [ProviderID.antigravity, .muse])
     func appShowsColourAndMenuBarKeepsTheOriginalVector(_ id: ProviderID) throws {
         for dark in [false, true] {
-            let art = try #require(BrandIconImage.image(for: id, scheme: dark ? .dark : .light))
-            let bitmap = try MenuBarMarkRenderTests.bitmap(art, scale: 1)
-            let pixels = try #require(bitmap.bitmapData)
-            // Both official marks have saturated blue ink, absent from the grey templates.
-            let hasBlue = (0..<bitmap.pixelsHigh).contains { y in
-                (0..<bitmap.pixelsWide).contains { x in
-                    let i = y * bitmap.bytesPerRow + x * 4
-                    return Int(pixels[i + 2]) - Int(pixels[i]) > 100
-                }
-            }
-            #expect(hasBlue)
+            let scheme: ColorScheme = dark ? .dark : .light
+            #expect(try Self.hasBlue(#require(BrandIconImage.image(for: id, scheme: scheme))))
+            #expect(try !Self.hasBlue(#require(BrandIconImage.image(for: id, scheme: scheme, monochrome: true))))
             let filename = id.raw + (dark ? "-dark.svg" : "-light.svg")
             let expected = try #require(NSImage(contentsOf: Self.brandIconsDirectory.appendingPathComponent(filename)))
             let vector = try #require(BrandIconImage.vector(for: id, isDark: dark))

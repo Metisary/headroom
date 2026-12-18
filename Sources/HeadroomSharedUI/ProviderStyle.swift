@@ -18,7 +18,8 @@ public enum ProviderStyle {
         }
     }
 
-    /// CA-MB1: the menu bar draws these paths in its own ink.
+    /// CA-MB1: the menu bar draws these paths in its own ink. The asset catalog carries the
+    /// same art for the Lock Screen and tinted widgets.
     public static func svgResourceName(for id: ProviderID, scheme: ColorScheme) -> String? {
         switch id {
         case .claude: return "claude-color"

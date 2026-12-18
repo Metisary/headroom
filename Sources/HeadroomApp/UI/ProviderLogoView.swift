@@ -21,7 +21,8 @@ struct ProviderLogoView: View {
     /// *beside* text with no shared axis to hold — the pill cards' centred names, where the
     /// slack read as extra gap, widest on the narrow Cursor and Grok marks.
     var hugsInk = false
-    var isLockScreenMask = false
+    /// Poses the Lock Screen and tinted widgets in the render harness.
+    var monochrome = false
 
     @Environment(\.colorScheme) private var scheme
 
@@ -35,10 +36,7 @@ struct ProviderLogoView: View {
         let mark = HeadroomBrandMark.markSize(for: providerID.raw, slot: Double(size))
         let markWidth = CGFloat(mark.width)
         let markHeight = CGFloat(mark.height)
-        let image = isLockScreenMask
-            ? BrandIconImage.vector(for: providerID, isDark: scheme == .dark)
-            : BrandIconImage.image(for: providerID, scheme: scheme)
-        if let image {
+        if let image = BrandIconImage.image(for: providerID, scheme: scheme, monochrome: monochrome) {
             Image(nsImage: image)
                 .resizable()
                 .renderingMode(.original)
@@ -62,20 +60,21 @@ enum BrandIconImage {
     /// PA15: the bake below is a bundle lookup, an SVG decode, and a 256px offscreen
     /// rasterization, and it ran from `body` — up to ~24 marks every time the popover opens,
     /// on a surface whose entrance animation was deleted because any delay there reads as
-    /// latency. Same static cache as `VesselGlyph`, keyed on the two things that change the
-    /// bitmap: which provider, and which of the light/dark monochrome pairs is showing.
+    /// latency. Same static cache as `VesselGlyph`, keyed on what changes the
+    /// bitmap: the provider, light or dark, and colour or one-ink art.
     @MainActor private static var cache: [Key: NSImage] = [:]
 
     private struct Key: Hashable {
         let providerID: String
         let isDark: Bool
+        var monochrome = false
     }
 
     @MainActor
-    static func image(for providerID: ProviderID, scheme: ColorScheme) -> NSImage? {
-        let key = Key(providerID: providerID.raw, isDark: scheme == .dark)
+    static func image(for providerID: ProviderID, scheme: ColorScheme, monochrome: Bool = false) -> NSImage? {
+        let key = Key(providerID: providerID.raw, isDark: scheme == .dark, monochrome: monochrome)
         if let cached = cache[key] { return cached }
-        guard let baked = bake(for: providerID, scheme: scheme) else { return nil }
+        guard let baked = bake(for: providerID, scheme: scheme, monochrome: monochrome) else { return nil }
         cache[key] = baked
         return baked
     }
@@ -100,8 +99,11 @@ enum BrandIconImage {
         return svg
     }
 
-    private static func bake(for providerID: ProviderID, scheme: ColorScheme) -> NSImage? {
-        guard let filename = ProviderStyle.artworkFilename(for: providerID, scheme: scheme),
+    private static func bake(for providerID: ProviderID, scheme: ColorScheme, monochrome: Bool) -> NSImage? {
+        let name = monochrome
+            ? ProviderStyle.svgResourceName(for: providerID, scheme: scheme).map { $0 + ".svg" }
+            : ProviderStyle.artworkFilename(for: providerID, scheme: scheme)
+        guard let filename = name,
               let url = url(forResource: filename),
               let image = NSImage(contentsOf: url) else {
             return nil

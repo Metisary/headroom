@@ -879,7 +879,7 @@ public enum HeadroomBrandMark {
         inkFraction * massCorrection(for: providerID)
     }
 
-    /// The trimmed ink box's aspect (width ÷ height), measured from the brand SVG viewBoxes
+    /// The trimmed ink box's aspect (width ÷ height), measured from the brand artwork
     /// after OA2 trimmed them to their ink. Kept here rather than read from the artwork so
     /// the asset-catalog surfaces (iOS, both widget families), which only ever see an
     /// `Image(name)`, size their marks by exactly the same numbers the Mac popover does.

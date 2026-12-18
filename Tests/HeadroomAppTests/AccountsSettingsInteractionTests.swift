@@ -1736,13 +1736,13 @@ private final class GrokDeviceCodeSetupHarness {
         #expect(ProviderStyle.artworkFilename(for: .opencode, scheme: .dark) == "opencode-dark.svg")
     }
 
-    @Test func colourMarksUseSeparateLockScreenAssets() {
+    @Test func colourMarksUseSeparateMonochromeAssets() {
         for scheme in [ColorScheme.light, .dark] {
             #expect(ProviderStyle.artworkFilename(for: .antigravity, scheme: scheme) == "antigravity-color.png")
             #expect(ProviderStyle.artworkFilename(for: .muse, scheme: scheme) == "muse-color.svg")
         }
-        #expect(HeadroomWidgetStyle.lockScreenAssetName(for: "antigravity") == "AntigravityLockScreenMark")
-        #expect(HeadroomWidgetStyle.lockScreenAssetName(for: "muse") == "MuseLockScreenMark")
+        #expect(HeadroomWidgetStyle.monochromeAssetName(for: "antigravity") == "AntigravityLockScreenMark")
+        #expect(HeadroomWidgetStyle.monochromeAssetName(for: "muse") == "MuseLockScreenMark")
     }
 
     /// U6 (OpenCode plan): the widget families and the Lock Screen read the asset catalog

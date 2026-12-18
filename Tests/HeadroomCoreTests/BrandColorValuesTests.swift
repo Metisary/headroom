@@ -1204,7 +1204,7 @@ private let repositoryRoot = URL(fileURLWithPath: #filePath)
 private let brandBundleDirectory = repositoryRoot.appendingPathComponent("Sources/HeadroomApp/Resources/BrandIcons")
 private let brandCatalogDirectory = repositoryRoot.appendingPathComponent("Sources/HeadroomSharedResources/BrandIcons.xcassets")
 
-/// Both shipped copies of each monochrome mark:the SwiftPM resource bundle the Mac popover
+/// Both shipped copies of each monochrome mark: the SwiftPM resource bundle the Mac app
 /// reads, and the asset catalog iOS and the widget families read (whose `luminosity` dark
 /// appearance pairing is what makes the light/dark pair adapt natively).
 private let monochromeMarkFiles: [(URL, Bool)] = {
