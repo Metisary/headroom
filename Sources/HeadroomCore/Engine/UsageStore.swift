@@ -45,7 +45,7 @@ public struct MenuBarSummary: Sendable, Equatable {
 }
 
 /// One compact status unit for the menu bar. Automatic mode renders one summary;
-/// an explicit provider selection renders one meter per provider.
+/// explicit selections can include a group of meters for the same provider.
 public struct MenuBarMeter: Sendable, Equatable {
     public let summary: MenuBarSummary
     /// 0...1 fill for the vessel, or nil for the static decorative level.
@@ -54,20 +54,27 @@ public struct MenuBarMeter: Sendable, Equatable {
     public let awaitingFirstReading: Bool
     /// U8 distinguishes a fresh first result from a stale result carrying retained windows.
     public let isLiveReading: Bool
-    /// Explicit provider pills use this to avoid a first-reading print on Make Main.
-    /// Automatic mode has one stable rendering identity and no single source account.
-    public let sourceAccountKey: AccountKey?
+    public let id: MenuBarPillID
+    public let contributors: [AccountKey]
+    /// Before a number arrives these are the accounts the ghost is waiting on.
+    public let sources: [AccountKey]
+    /// The footer also follows probes of a hidden login merged into a displayed row.
+    public let refreshKeys: [AccountKey]
     /// CA-MB2 (KTD7): the automatic summary is always marked, whatever the preference says.
     public let isAutomaticSummary: Bool
 
     public init(summary: MenuBarSummary, fill: Double?, awaitingFirstReading: Bool = false,
                 isLiveReading: Bool = false, sourceAccountKey: AccountKey? = nil,
-                isAutomaticSummary: Bool = false) {
+                isAutomaticSummary: Bool = false, id: MenuBarPillID? = nil,
+                contributors: [AccountKey]? = nil, sources: [AccountKey]? = nil, refreshKeys: [AccountKey]? = nil) {
         self.summary = summary
         self.fill = fill
         self.awaitingFirstReading = awaitingFirstReading
         self.isLiveReading = isLiveReading
-        self.sourceAccountKey = sourceAccountKey
+        self.id = id ?? (isAutomaticSummary ? .automatic : summary.providerID.map(MenuBarPillID.provider) ?? .automatic)
+        self.contributors = contributors ?? sourceAccountKey.map { [$0] } ?? []
+        self.sources = sources ?? self.contributors
+        self.refreshKeys = refreshKeys ?? self.sources
         self.isAutomaticSummary = isAutomaticSummary
     }
 
@@ -81,14 +88,6 @@ public struct MenuBarMeter: Sendable, Equatable {
     public func showsMark(explicitPillsMarked: Bool) -> Bool {
         providerID != nil && (isAutomaticSummary || explicitPillsMarked)
     }
-}
-
-private struct ResolvedMenuBarWindow {
-    let id: ProviderID
-    let window: UsageWindow
-    let kind: WindowKind
-
-    var menuBarTerm: String { kind.menuBarTerm }
 }
 
 public enum AccountRemovalState: Sendable, Equatable {
@@ -132,6 +131,7 @@ public final class UsageStore {
     public private(set) var expandAccountsHorizontally: Bool
     public private(set) var useEmailAsAccountName: Bool
     public private(set) var meterStyle: MeterStyle
+    public private(set) var menuBarAccountMode: MenuBarAccountMode
     public private(set) var menuBarFillSource: MenuBarFillSource
     private var savedMenuBarProviderOrder: [ProviderID]
     public private(set) var widgetPrioritySource: MenuBarFillSource
@@ -388,6 +388,7 @@ public final class UsageStore {
         self.meterStyle = preferences.meterStyle
         let registeredProviderIDs = providers.map(\.id).uniqued()
         self.composedProviderOrder = registeredProviderIDs
+        self.menuBarAccountMode = preferences.menuBarAccountMode
         self.menuBarFillSource = preferences.menuBarFillSource.filtered(to: registeredProviderIDs)
         self.savedMenuBarProviderOrder = preferences.menuBarProviderOrder
         if let saved = preferences.widgetPriorityProviders {
@@ -618,6 +619,18 @@ public final class UsageStore {
         exportPhoneSyncSnapshot()
     }
 
+    public func setMenuBarAccountMode(_ mode: MenuBarAccountMode) {
+        guard mode != menuBarAccountMode else { return }
+        preferences.menuBarAccountMode = mode
+        menuBarAccountMode = mode
+    }
+
+    public var hasMultipleMenuBarAccounts: Bool {
+        registeredProviderOrder.contains { id in
+            displayAccounts(for: id).filter { !$0.isRemembered }.count > 1
+        }
+    }
+
     public func setShowMenuBarPercentage(_ enabled: Bool) {
         preferences.showMenuBarPercentage = enabled
         showMenuBarPercentage = enabled
@@ -634,8 +647,10 @@ public final class UsageStore {
     /// default following the pill count. The automatic summary ignores this
     /// (`MenuBarMeter.showsMark`).
     public var menuBarShowsMarks: Bool {
-        MenuBarMarksPolicy.explicitPillsMarked(
-            preference: menuBarMarksPreference, explicitPillCount: selectedMenuBarProviders.count)
+        let selected = selectedMenuBarProviders.count
+        // Every provider has a pill, so only a lone one needs its accounts counted.
+        let pills = selected == 1 && menuBarMarksPreference == nil ? menuBarMeters.count : selected
+        return MenuBarMarksPolicy.explicitPillsMarked(preference: menuBarMarksPreference, explicitPillCount: pills)
     }
 
     public func setUsagePercentageMode(_ mode: UsagePercentageMode) {
@@ -802,8 +817,11 @@ public final class UsageStore {
 
     /// The window the pill currently renders after availability fallback. Settings compares
     /// it with the choice so a provider dropping a limit is never silent.
-    public func resolvedMenuBarWindowKind(for id: ProviderID) -> WindowKind? {
-        menuBarWindow(for: id)?.kind
+    public func resolvedMenuBarWindowKind(for id: ProviderID, choice: MenuBarWindowChoice? = nil) -> WindowKind? {
+        let pills = menuBarPills(for: id, choice: choice)
+        guard let kind = pills.first?.kind, pills.allSatisfy({ $0.kind?.persistentID == kind.persistentID })
+        else { return nil }
+        return kind
     }
 
     /// The limits a provider's pill can follow, in popover order (5-hour first), then
@@ -811,12 +829,13 @@ public final class UsageStore {
     /// chose that the latest data does not carry is listed with no window, so the picker
     /// can still show it. One entry means there is nothing to choose.
     public func menuBarWindowOptions(for id: ProviderID) -> [MenuBarWindowOption] {
-        let windows = menuBarCandidateWindows(for: id)
+        let resolver = menuBarResolver(for: id)
+        let windows = resolver.windows
         var options = windows.map { window in
             MenuBarWindowOption(choice: .window(id: window.kind.persistentID), window: window)
         }
         let choice = menuBarWindowChoice(for: id)
-        let isPending = snapshot(for: id).freshness == .pending
+        let isPending = windows.isEmpty && resolver.hasPending
         if case .window = choice, chosenMenuBarWindowProviders.contains(id) || isPending,
            !windows.contains(where: { choice.matches($0.kind) }) {
             options.append(MenuBarWindowOption(choice: choice, window: nil))
@@ -833,17 +852,15 @@ public final class UsageStore {
         menuBarWindowOptions(for: id).count > 1
     }
 
-    /// The main account's windows a pill may follow. Codex's Spark counters and Antigravity's
-    /// switchable rows (5-hour, Claude & GPT weekly) join only while the popover shows them, so
-    /// the pill never follows a limit the popover hides.
-    private func menuBarCandidateWindows(for id: ProviderID) -> [UsageWindow] {
-        AntigravityFiveHourWindows.visibleSnapshot(
-            filterCodexSparkCounters(
-                from: snapshot(for: id),
-                shouldShow: showCodexSparkCountersInApp
-            ),
-            visibility: antigravityRowVisibility
-        ).fiveHourFirst().windows
+    private func menuBarResolver(for id: ProviderID) -> MenuBarAccountResolver {
+        // A disabled shelf card must not keep displaying a number after polling stops.
+        let display = providerOrder.contains(id) ? displayProjection(for: id)
+            : DisplayAccountsResolver.resolve(providerID: id, engine: [], remembered: [])
+        return MenuBarAccountResolver(display: display) { key in appDisplaySnapshot(for: key) }
+    }
+
+    public func menuBarPills(for id: ProviderID, choice: MenuBarWindowChoice? = nil) -> [MenuBarPill] {
+        menuBarResolver(for: id).pills(mode: menuBarAccountMode, choice: choice ?? menuBarWindowChoice(for: id))
     }
 
     public func setShowCodexSparkCountersInApp(_ enabled: Bool) {
@@ -1000,46 +1017,37 @@ public final class UsageStore {
         setReminderScope(ReminderScope.defaults)
     }
 
-    /// How full to draw the menu-bar vessel, 0…1: the selected provider's chosen
-    /// menu-bar window percentage in the selected display mode (weekly or 5-hour,
-    /// per Settings). Reads
-    /// from the last-known windows regardless of
-    /// freshness, so a transient failure doesn't make the pill jump. Nil when the
-    /// source is automatic or that provider has no supported window yet — the label
-    /// then falls back to a static decorative fill.
+    /// Only a single explicit meter has a single numeric fill.
     public var menuBarFill: Double? {
-        guard case .providers(let ids) = menuBarFillSource,
-              ids.count == 1,
-              let id = ids.first,
-              let resolved = menuBarWindow(for: id)
-        else { return nil }
-        return UsageMeterReading(window: resolved.window).fraction(for: usagePercentageMode)
+        let meters = menuBarMeters
+        return meters.count == 1 ? meters[0].fill : nil
     }
 
-    /// Render-ready menu bar meters. Explicit selection gives each chosen provider its
-    /// own vessel/percentage pair; automatic mode keeps the existing compact summary.
+    private var selectedPillGroups: [[MenuBarPill]] {
+        selectedMenuBarProviders.map { menuBarPills(for: $0) }
+    }
+
+    public var hiddenMenuBarAccountCount: Int {
+        guard menuBarAccountMode == .each else { return 0 }
+        return max(0, selectedPillGroups.reduce(0) { $0 + $1.count } - Self.maximumMenuBarPills)
+    }
+
     public var menuBarMeters: [MenuBarMeter] {
-        guard menuBarFillSource.providerIDs != nil else {
-            let summary = menuBarSummary
-            return [MenuBarMeter(
-                summary: summary, fill: menuBarFill,
-                awaitingFirstReading: summary.isNeutral && providerOrder.contains { snapshot(for: $0).freshness == .pending },
-                isLiveReading: summary.providerID.map { snapshot(for: $0).freshness == .live } ?? false,
-                isAutomaticSummary: true
-            )]
-        }
-
-        let meters = selectedMenuBarProviders.map { providerMenuBarMeter(for: $0) }
-        return meters.isEmpty ? [MenuBarMeter(summary: .neutral, fill: nil)] : meters
+        guard menuBarFillSource.providerIDs != nil else { return [automaticMenuBarMeter] }
+        let pills = MenuBarAccountResolver.capped(selectedPillGroups)
+        return pills.isEmpty ? [MenuBarMeter(summary: .neutral, fill: nil)] : pills.map { meter(for: $0) }
     }
 
-    /// Round-3 S2 (Oct 2026): providers whose main account is being probed right now. Each
-    /// pill shows its provider's main account, so its liquid sloshes exactly while that
-    /// number is being fetched, whether a timer or the user asked for it.
-    public var menuBarUpdatingProviders: Set<ProviderID> {
-        Set(probingAccounts.compactMap { key in
-            primaryKey(for: key.providerID) == key ? key.providerID : nil
+    public func menuBarUpdatingPills(_ meters: [MenuBarMeter]) -> Set<MenuBarPillID> {
+        Set(meters.compactMap { meter in
+            probingAccounts.isDisjoint(with: refreshKeys(for: meter.sources)) ? nil : meter.id
         })
+    }
+
+    public func menuBarProbeEnds(_ meters: [MenuBarMeter]) -> [MenuBarPillID: Date] {
+        Dictionary(meters.compactMap { meter in
+            refreshKeys(for: meter.sources).compactMap { lastProbeEndTimes[$0] }.max().map { (meter.id, $0) }
+        }, uniquingKeysWith: max)
     }
 
     /// W4: how the footer receipt names an account — the provider alone while it has one
@@ -1500,7 +1508,7 @@ public final class UsageStore {
             AntigravityFiveHourWindows.visibleSnapshot(
                 filterCodexSparkCounters(
                     from: snapshot(for: key),
-                    shouldShow: preferences.showCodexSparkCountersInApp
+                    shouldShow: showCodexSparkCountersInApp
                 ),
                 visibility: antigravityRowVisibility
             )
@@ -1598,111 +1606,77 @@ public final class UsageStore {
         return snapshot.replacingWindows(snapshot.windows.filter { !$0.kind.isCodexSparkCounter })
     }
 
-    /// The menu bar summary: selected percentage presentation in each provider's chosen
-    /// window, tagged with provider identity. If Settings chooses a fill source, the
-    /// number and severity follow that provider's window so the text, vessel fill, and
-    /// color all mean the same thing. If no source is chosen, the text/tint use the
-    /// lowest enabled balance while the vessel level stays decorative. Neutral until
-    /// data exists.
+    /// In automatic mode each provider competes once. With separate accounts the best
+    /// account represents the provider so an exhausted sibling cannot hide usable quota.
+    private var automaticMenuBarMeter: MenuBarMeter {
+        let mode = menuBarAccountMode == .each ? .best : menuBarAccountMode
+        let candidates = providerOrder.map { id in
+            menuBarResolver(for: id).pills(mode: mode, choice: menuBarWindowChoice(for: id))[0]
+        }
+        let attention = candidates.contains(where: \.needsAttention)
+        let sources = candidates.flatMap(\.sources)
+        guard let winner = tightest(candidates) else {
+            return MenuBarMeter(summary: .neutral.withAttention(attention), fill: nil,
+                                awaitingFirstReading: candidates.contains(where: \.awaitingFirstReading),
+                                isAutomaticSummary: true, sources: sources, refreshKeys: refreshKeys(for: sources))
+        }
+        return meter(for: winner, automaticSources: sources, attention: attention)
+    }
+
+    private func tightest(_ pills: [MenuBarPill]) -> MenuBarPill? {
+        pills.compactMap { pill in pill.remaining.map { (pill, $0) } }.min { $0.1 < $1.1 }?.0
+    }
+
     public var menuBarSummary: MenuBarSummary {
-        // Any account stuck in a permanent failure (needs the user to re-auth) should
-        // flag the glyph even when there is no live number to show yet.
-        let needsAttention = providerOrder.contains { providerNeedsAttention($0) }
-        let best = menuBarBestWindow()
-        guard let best else { return MenuBarSummary.neutral.withAttention(needsAttention) }
-        let reading = UsageMeterReading(window: best.window)
-        let name = displayNames[best.id] ?? best.id.raw
-        return MenuBarSummary(
-            text: menuBarText(reading),
-            providerID: best.id,
-            detail: "\(name) \(best.menuBarTerm)",
-            isNeutral: false,
-            percentageMode: usagePercentageMode,
-            severity: reading.severity ?? best.window.severity,
-            needsAttention: needsAttention
-        )
+        guard menuBarFillSource.providerIDs != nil else { return automaticMenuBarMeter.summary }
+        let pills = MenuBarAccountResolver.capped(selectedPillGroups)
+        let attention = pills.contains(where: \.needsAttention)
+        guard let winner = tightest(pills) else { return .neutral.withAttention(attention) }
+        return meter(for: winner, attention: attention).summary
     }
 
-    private func menuBarBestWindow() -> ResolvedMenuBarWindow? {
-        let candidateIDs: [ProviderID]
-        switch menuBarFillSource {
-        case .auto:
-            candidateIDs = providerOrder
-        case .providers(let selected):
-            candidateIDs = providerOrder.filter { selected.contains($0) }
-        }
-        return candidateIDs.compactMap { menuBarWindow(for: $0) }
-            .min { $0.window.percentRemaining < $1.window.percentRemaining }
-    }
-
+    /// An arranger card has room for the first pill only. The preview strip shows the group.
     public func providerMenuBarMeter(for id: ProviderID) -> MenuBarMeter {
-        let needsAttention = providerNeedsAttention(id)
-        guard let resolved = menuBarWindow(for: id) else {
-            let name = displayNames[id] ?? id.raw
-            return MenuBarMeter(
-                summary: MenuBarSummary(
-                    text: "—",
-                    providerID: id,
-                    detail: "\(name) \(menuBarWindowChoice(for: id).menuBarTerm)",
-                    isNeutral: true,
-                    needsAttention: needsAttention
-                ),
-                fill: nil,
-                awaitingFirstReading: snapshot(for: id).freshness == .pending,
-                isLiveReading: snapshot(for: id).freshness == .live,
-                sourceAccountKey: primaryKey(for: id)
-            )
-        }
+        meter(for: menuBarPills(for: id)[0])
+    }
 
-        let reading = UsageMeterReading(window: resolved.window)
+    private func refreshKeys(for sources: [AccountKey]) -> [AccountKey] {
+        sources.flatMap { key in
+            [key] + (displayMergeMaps[key.providerID] ?? [:]).compactMap { $0.value == key ? $0.key : nil }
+        }
+    }
+
+    private func meter(for pill: MenuBarPill, automaticSources: [AccountKey]? = nil,
+                       attention: Bool? = nil) -> MenuBarMeter {
+        let automatic = automaticSources != nil
+        let id = pill.providerID
+        let value = pill.value(usagePercentageMode)
+        let severity = pill.singleWindow.flatMap { UsageMeterReading(window: $0).severity }
+            ?? pill.remaining.map { UsageSeverity(percentRemaining: $0.rounded()) } ?? .healthy
         let name = displayNames[id] ?? id.raw
-        return MenuBarMeter(
-            summary: MenuBarSummary(
-                text: menuBarText(reading),
-                providerID: id,
-                detail: "\(name) \(resolved.menuBarTerm)",
-                isNeutral: false,
-                percentageMode: usagePercentageMode,
-                severity: reading.severity ?? resolved.window.severity,
-                needsAttention: needsAttention
-            ),
-            fill: reading.fraction(for: usagePercentageMode),
-            awaitingFirstReading: snapshot(for: id).freshness == .pending,
-            isLiveReading: snapshot(for: id).freshness == .live,
-            sourceAccountKey: primaryKey(for: id)
-        )
-    }
-
-    /// KTD6.2: the popover row's own reading prints, inks and fills the menu bar, so every
-    /// Mac surface shows one integer and one severity for a window. A non-finite source has
-    /// no figure, as in the row.
-    private func menuBarText(_ reading: UsageMeterReading) -> String {
-        reading.roundedPercentage(for: usagePercentageMode).map { "\($0)%" } ?? "—"
-    }
-
-    private func providerNeedsAttention(_ id: ProviderID) -> Bool {
-        displayAccounts(for: id).contains { row in
-            if case .stale(let reason) = snapshot(for: row.key).freshness { return reason.isPermanent }
-            return false
+        let term = pill.kind?.menuBarTerm
+            ?? (value == nil ? menuBarWindowChoice(for: id) : .closest).menuBarTerm
+        var detail = "\(name) \(term)"
+        if pill.contributors.count > 1 {
+            detail += ", average of \(pill.contributors.count) accounts"
+        } else if let key = pill.contributors.first {
+            let rows = displayAccounts(for: id).filter { !$0.isRemembered }
+            if menuBarAccountMode != .main, rows.count > 1, let account = rows.first(where: { $0.key == key })?.account {
+                let title = desktopAccountName(for: account)
+                let best = menuBarAccountMode == .best || (automatic && menuBarAccountMode == .each)
+                detail += best ? ", best account, \(title)" : ", \(title)"
+            }
         }
+        let summary = MenuBarSummary(
+            text: value.map { "\(Int($0.rounded()))%" } ?? "—", providerID: id, detail: detail,
+            isNeutral: value == nil, percentageMode: value == nil ? nil : usagePercentageMode,
+            severity: severity, needsAttention: attention ?? pill.needsAttention)
+        return MenuBarMeter(summary: summary, fill: automatic ? nil : value.map { $0 / 100 },
+                            awaitingFirstReading: pill.awaitingFirstReading, isLiveReading: pill.isLiveReading,
+                            isAutomaticSummary: automatic, id: automatic ? .automatic : pill.id,
+                            contributors: pill.contributors, sources: pill.sources,
+                            refreshKeys: refreshKeys(for: automaticSources ?? pill.sources))
     }
-
-    /// Resolve one provider's chosen window. If the latest data does not carry it, follow the
-    /// closest-to-limit window while keeping the saved choice, so the pill returns to it
-    /// automatically. An `.unavailable` retained row has no percentage to show, so it is
-    /// neither chosen nor closest.
-    private func menuBarWindow(for id: ProviderID) -> ResolvedMenuBarWindow? {
-        guard providerOrder.contains(id) else { return nil }
-        guard snapshot(for: id).freshness != .pending else { return nil }
-
-        let windows = menuBarCandidateWindows(for: id).filter { !$0.freshness.isUnavailable }
-        let choice = menuBarWindowChoice(for: id)
-        let window = windows.first(where: { choice.matches($0.kind) })
-            ?? windows.min(by: { $0.percentRemaining < $1.percentRemaining })
-        guard let window else { return nil }
-        return ResolvedMenuBarWindow(id: id, window: window, kind: window.kind)
-    }
-
 }
 
 private extension Array where Element: Hashable {

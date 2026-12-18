@@ -1,13 +1,13 @@
 import Foundation
 
-/// KTD19: automatic ink follows every current main, independently of the summary winner.
+/// KTD19: automatic ink follows all candidates independently of the summary winner.
 public struct ReprintSourceIdentity: Sendable, Hashable {
-    public let keys: [AccountKey?]
+    let ids: [MenuBarPillID]
+    let keys: [[AccountKey]]
 
-    public init(meters: [MenuBarMeter], automatic: Bool, currentMains: [ProviderID: AccountKey]) {
-        keys = automatic
-            ? currentMains.values.sorted { $0.description < $1.description }.map(Optional.some)
-            : meters.map(\.sourceAccountKey)
+    public init(meters: [MenuBarMeter]) {
+        ids = meters.map(\.id)
+        keys = meters.map(\.refreshKeys)
     }
 }
 
@@ -30,8 +30,6 @@ public struct ReprintRecipe: Sendable, Equatable {
 
     public init(
         meters: [MenuBarMeter],
-        automatic: Bool,
-        currentMains: [ProviderID: AccountKey],
         run: UserRefreshRun?,
         probingAccounts: Set<AccountKey>,
         probeEndTimes: [AccountKey: Date],
@@ -54,34 +52,21 @@ public struct ReprintRecipe: Sendable, Equatable {
 
         let inTail = phase == .spendTail
         let shownProviders = Set(meters.compactMap(\.summary.providerID))
-        let sloshWholeTail = automatic || shownProviders.isDisjoint(with: spendInFlightProviders)
+        let sloshWholeTail = meters.first?.isAutomaticSummary == true || shownProviders.isDisjoint(with: spendInFlightProviders)
         let resolvedPhase = phase
         pills = meters.map { meter in
             let provider = meter.summary.providerID
-            let relevantEntries: [UserRefreshEntry]
-            let active: Bool
-            let endedAt: Date?
-            if automatic {
-                relevantEntries = currentMains.values.compactMap { entries[$0] }
-                active = !probingAccounts.isEmpty
-                endedAt = probeEndTimes.values.max()
-            } else if let provider {
-                relevantEntries = currentMains[provider].flatMap { entries[$0] }.map { [$0] } ?? []
-                active = probingAccounts.contains { $0.providerID == provider }
-                endedAt = probeEndTimes.lazy.filter { $0.key.providerID == provider }.map(\.value).max()
-            } else {
-                relevantEntries = []
-                active = false
-                endedAt = nil
-            }
+            let relevantEntries = meter.refreshKeys.compactMap { entries[$0] }
+            let active = !probingAccounts.isDisjoint(with: meter.refreshKeys)
+            let endedAt = meter.refreshKeys.compactMap { probeEndTimes[$0] }.max()
             let ink = Self.ink(entries: relevantEntries, now: now, reduceMotion: reduceMotion)
             let slosh = resolvedPhase != .rest && (
                 LoadingMotionClock.isSloshing(active: active, endedAt: endedAt, now: now, reduceMotion: reduceMotion)
                 || (inTail && !reduceMotion && (sloshWholeTail || provider.map(spendInFlightProviders.contains) == true))
             )
             return LoadingPillState(
-                id: automatic ? "automatic" : (provider?.raw ?? "neutral"),
-                level: automatic ? LoadingMotionConstants.decorativeLevel : (meter.fill ?? LoadingMotionConstants.decorativeLevel),
+                id: meter.id.loadingID,
+                level: meter.fill ?? LoadingMotionConstants.decorativeLevel,
                 ink: ink,
                 isSloshing: slosh
             )

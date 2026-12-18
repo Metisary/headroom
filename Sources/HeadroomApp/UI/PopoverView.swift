@@ -193,10 +193,7 @@ struct PopoverView: View {
             )
             let fragments = PopoverCardFragment.fragments(slots: columnSlots, plan: columnPlan)
             // CA-MB3: read once per pass; every card asks it which row feeds a pill.
-            let menuBarSourceKeys = MenuBarPillSource.sourceKeys(
-                meters: store.menuBarMeters,
-                displayPrimaryKey: { store.displayPrimaryKey(for: $0) }
-            )
+            let menuBarSourceKeys = MenuBarPillSource.sourceKeys(meters: store.menuBarMeters)
             // "Scroll vertically" has no second column to spill into, so the list grows to the
             // screen before it scrolls instead of stopping at the two-column cap.
             let cardsCap = store.expandAccountsHorizontally
@@ -856,11 +853,7 @@ private struct RefreshFooter: View {
 
     var body: some View {
         let meters = store.menuBarMeters
-        let mains = Dictionary(uniqueKeysWithValues: store.providerOrder.compactMap { id in
-            store.displayPrimaryKey(for: id).map { (id, $0) }
-        })
-        let sourceIdentity = ReprintSourceIdentity(meters: meters,
-            automatic: store.menuBarFillSource.providerIDs == nil, currentMains: mains)
+        let sourceIdentity = ReprintSourceIdentity(meters: meters)
         let run = store.userRefreshRun
         let work = store.visibleRefreshWork
         let probing = store.probingAccounts
@@ -868,8 +861,7 @@ private struct RefreshFooter: View {
         let spend = store.apiSpendInFlightProviders
         let now = pinnedDate ?? Date()
         let makeRecipe: (Date) -> ReprintRecipe = { date in
-            ReprintRecipe(meters: meters, automatic: store.menuBarFillSource.providerIDs == nil,
-                currentMains: mains, run: run, probingAccounts: probing, probeEndTimes: ends,
+            ReprintRecipe(meters: meters, run: run, probingAccounts: probing, probeEndTimes: ends,
                 spendInFlightProviders: spend, visibleWork: work, now: date, reduceMotion: reduceMotion)
         }
         let current = makeRecipe(now)
@@ -1835,15 +1827,9 @@ private struct HeaderSetupStatusSlot<Content: View>: View {
     }
 }
 
-/// CA-MB3: the accounts whose readings feed a menu-bar pill. An explicit pill shows its
-/// provider's main account; the automatic summary shows the main account of the provider it
-/// follows right now. Main is the display list's main (`displayPrimaryKey`), the row the
-/// popover draws first. An empty selection or a summary following nobody feeds no row.
+/// CA-MB3: only accounts contributing to a visible figure carry the glyph.
 enum MenuBarPillSource {
-    static func sourceKeys(
-        meters: [MenuBarMeter],
-        displayPrimaryKey: (ProviderID) -> AccountKey?
-    ) -> Set<AccountKey> {
-        Set(meters.compactMap { meter in meter.providerID.flatMap(displayPrimaryKey) })
+    static func sourceKeys(meters: [MenuBarMeter]) -> Set<AccountKey> {
+        Set(meters.flatMap(\.contributors))
     }
 }

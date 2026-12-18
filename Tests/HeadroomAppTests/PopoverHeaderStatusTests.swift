@@ -280,7 +280,7 @@ struct ProviderCardSessionKeyTests {
 
 
 /// CA-MB3 (MB-F): which account carries the menu-bar source glyph. Pure over the store's
-/// meters and the display list's main, so no store is stood up.
+/// meters, so no store is stood up.
 @Suite(.sharedAppState)
 struct MenuBarPillSourceTests {
     private let claudeMain = AccountKey(providerID: .claude, accountID: .primary)
@@ -299,13 +299,13 @@ struct MenuBarPillSourceTests {
         MenuBarMeter(
             summary: MenuBarSummary(text: "72%", providerID: id, detail: nil, isNeutral: id == nil),
             fill: 0.72,
-            isAutomaticSummary: automatic
+            sourceAccountKey: id.flatMap(mains), isAutomaticSummary: automatic
         )
     }
 
     private func flagged(_ meters: [MenuBarMeter], key: AccountKey) -> Bool {
         IdentityRowText.feedsMenuBar(
-            isPillSource: MenuBarPillSource.sourceKeys(meters: meters, displayPrimaryKey: mains).contains(key)
+            isPillSource: MenuBarPillSource.sourceKeys(meters: meters).contains(key)
         )
     }
 
@@ -313,6 +313,14 @@ struct MenuBarPillSourceTests {
         let meters = [meter(.claude), meter(.codex)]
         #expect(flagged(meters, key: claudeMain))
         #expect(!flagged(meters, key: claudeWork))
+    }
+
+    @Test func averageMarksBothContributorsAndBestMarksOnlyTheWinner() {
+        let summary = meter(.claude).summary
+        let average = MenuBarMeter(summary: summary, fill: 0.18, contributors: [claudeMain, claudeWork])
+        let best = MenuBarMeter(summary: summary, fill: 0.36, contributors: [claudeWork])
+        #expect(MenuBarPillSource.sourceKeys(meters: [average]) == [claudeMain, claudeWork])
+        #expect(MenuBarPillSource.sourceKeys(meters: [best]) == [claudeWork])
     }
 
     @Test func withClaudeOutOfTheMenuBarNoClaudeAccountIsFlagged() {
@@ -324,7 +332,7 @@ struct MenuBarPillSourceTests {
     @Test func automaticModeFlagsTheFollowedProvidersMainAccount() {
         #expect(flagged([meter(.claude, automatic: true)], key: claudeMain))
         #expect(!flagged([meter(.codex, automatic: true)], key: claudeMain))
-        #expect(MenuBarPillSource.sourceKeys(meters: [meter(nil, automatic: true)], displayPrimaryKey: mains).isEmpty)
+        #expect(MenuBarPillSource.sourceKeys(meters: [meter(nil, automatic: true)]).isEmpty)
     }
 
     /// MB4: a provider's only account is flagged too, since a user can leave providers out of

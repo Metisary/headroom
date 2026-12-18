@@ -140,7 +140,7 @@ struct MiniPillTests {
         #expect(!LoadingCheckRecipe(isChecking: false, endedAt: end, now: settled, reduceMotion: false).isWorking)
         #expect(!LoadingMotionClock.isSloshing(active: false, endedAt: end, now: settled))
         let footerRecipe: (Date) -> ReprintRecipe = { date in
-            ReprintRecipe(meters: [], automatic: true, currentMains: [:], run: nil,
+            ReprintRecipe(meters: [], run: nil,
                           probingAccounts: [], probeEndTimes: [:], spendInFlightProviders: [],
                           visibleWork: VisibleRefreshWork(clearedAt: Date(timeIntervalSince1970: 10.5)), now: date)
         }

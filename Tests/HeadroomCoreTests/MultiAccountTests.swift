@@ -658,7 +658,7 @@ private final class IgnoringSetupScheduler: SetupRetryScheduling {
         }
     }
 
-    @Test func menuBarFollowsPrimaryAccountOnly() async {
+    @Test func menuBarAveragesByDefaultAndCanFollowPrimaryAccountOnly() async {
         let preferences = Preferences(defaults: freshDefaults())
         preferences.menuBarFillSource = .claude
         let store = UsageStore(
@@ -675,8 +675,69 @@ private final class IgnoringSetupScheduler: SetupRetryScheduling {
             ]
         )
         await store.refreshAll()
-        // 30% used → 70% remaining, from the built-in account — not the 95%-used extra.
+        #expect(store.menuBarSummary.text == "38%")
+        #expect(store.menuBarMeters.first?.summary.detail == "Claude weekly, average of 2 accounts")
+        store.setMenuBarAccountMode(.main)
+        #expect(preferences.menuBarAccountMode == .main)
         #expect(store.menuBarSummary.text == "70%")
+    }
+
+    @Test func separatePillsUseIndependentProbeAndRefreshIdentitiesAndBestAutomaticSummary() async {
+        let store = twoAccountStore(
+            workSnapshot: .live(.claude, windows: [window(.weekly, used: 64)]),
+            primarySnapshot: .live(.claude, windows: [window(.weekly, used: 100)])
+        )
+        await store.refreshAll()
+        store.setMenuBarFillSource(.claude)
+        let mainKey = AccountKey(providerID: .claude, accountID: .primary)
+        let workKey = AccountKey(providerID: .claude, accountID: work)
+        #expect(store.hasMultipleMenuBarAccounts)
+        #expect(store.menuBarAccountMode == .average)
+        #expect(store.menuBarFill == 0.18)
+        #expect(!store.menuBarShowsMarks)
+        store.schedulerProbeDidStart(workKey)
+        #expect(store.menuBarUpdatingPills(store.menuBarMeters) == [.provider(.claude)])
+        store.setMenuBarAccountMode(.each)
+        let meters = store.menuBarMeters
+        #expect(meters.map(\.summary.text) == ["0%", "36%"])
+        #expect(meters.map(\.summary.detail) == ["Claude weekly, Main", "Claude weekly, Work"])
+        #expect(meters.map(\.id) == [.account(mainKey), .account(workKey)])
+        #expect(store.menuBarShowsMarks)
+        #expect(store.menuBarUpdatingPills(meters) == [.account(workKey)])
+        let now = Date()
+        let recipe = ReprintRecipe(
+            meters: meters, run: .init(startedAt: now, entries: [
+                workKey: .init(origin: .accountAction, requestedAt: now, outcome: nil, landedAt: nil)
+            ], refreshingClearedAt: nil), probingAccounts: [workKey], probeEndTimes: [:],
+            spendInFlightProviders: [], visibleWork: .init(isInFlight: true), now: now.addingTimeInterval(0.3))
+        #expect(recipe.pills.map(\.id) == ["claude/primary", "claude/work"])
+        #expect(recipe.pills.map(\.isSloshing) == [false, true])
+        #expect(recipe.pills.map(\.ink) == [.full, .ghost])
+        store.schedulerProbeDidEnd(workKey)
+        store.setMenuBarFillSource(.auto)
+        #expect(store.menuBarMeters.map(\.summary.text) == ["36%"])
+        #expect(store.menuBarMeters.first?.summary.detail == "Claude weekly, best account, Work")
+        #expect(store.menuBarMeters.first?.contributors == [workKey])
+        #expect(store.menuBarMeters.first?.fill == nil)
+        store.setSurfaceEnabled(false, for: .claudeSubscription)
+        #expect(store.providerMenuBarMeter(for: .claude).summary.isNeutral)
+        #expect(store.menuBarMeters.first?.contributors == [])
+    }
+
+    @Test func limitPickerIncludesExtraAccountsAndKeepsMainFallbackPerAccount() async {
+        let store = twoAccountStore(workSnapshot: .live(.claude, windows: [window(.fiveHour, used: 46)]))
+        await store.refreshAll()
+        store.setMenuBarFillSource(.claude)
+        #expect(store.menuBarWindowOptions(for: .claude).map(\.choice) == [.fiveHour, .weekly, .closest])
+        store.setMenuBarWindowChoice(.fiveHour, for: .claude)
+        #expect(store.menuBarSummary.text == "54%")
+        #expect(store.resolvedMenuBarWindowKind(for: .claude) == .fiveHour)
+        store.setMenuBarAccountMode(.each)
+        #expect(store.menuBarMeters.map(\.summary.text) == ["70%", "54%"])
+        #expect(store.resolvedMenuBarWindowKind(for: .claude) == nil)
+        store.setMenuBarAccountMode(.main)
+        #expect(store.menuBarWindowPickerSelection(for: .claude) == .fiveHour)
+        #expect(store.resolvedMenuBarWindowKind(for: .claude) == .weekly)
     }
 
     @Test func promotionReordersPrimaryConsumersAndExportsImmediately() async {
@@ -709,6 +770,8 @@ private final class IgnoringSetupScheduler: SetupRetryScheduling {
         #expect(store.promoteAccount(extra.key))
         #expect(store.primaryAccount(for: .claude)?.key == extra.key)
         #expect(store.snapshot(for: .claude).windows.first?.utilization == 95)
+        #expect(store.menuBarSummary.text == "38%")
+        store.setMenuBarAccountMode(.main)
         #expect(store.menuBarSummary.text == "5%")
         #expect(widgetExporter.exports.count == widgetBaseline + 1)
         #expect(phoneExporter.exports.count == phoneBaseline + 1)

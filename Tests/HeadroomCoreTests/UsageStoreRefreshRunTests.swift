@@ -20,7 +20,7 @@ struct UsageStoreRefreshRunTests {
     }
 
     private func reprint(_ store: UsageStore, at date: Date) -> ReprintRecipe {
-        ReprintRecipe(meters: store.menuBarMeters, automatic: true, currentMains: [:],
+        ReprintRecipe(meters: store.menuBarMeters,
             run: store.userRefreshRun, probingAccounts: store.probingAccounts, probeEndTimes: store.lastProbeEndTimes,
             spendInFlightProviders: store.apiSpendInFlightProviders, visibleWork: store.visibleRefreshWork, now: date)
     }
@@ -417,11 +417,11 @@ struct UsageStoreRefreshRunTests {
         #expect(store.apiSpendInFlightProviders.isEmpty)
         #expect(!store.isRefreshing)
         #expect(store.refreshingClearedAt == clock.now())
-        let held = ReprintRecipe(meters: store.menuBarMeters, automatic: true, currentMains: [:],
+        let held = ReprintRecipe(meters: store.menuBarMeters,
             run: store.userRefreshRun, probingAccounts: store.probingAccounts, probeEndTimes: store.lastProbeEndTimes,
             spendInFlightProviders: store.apiSpendInFlightProviders, visibleWork: store.visibleRefreshWork, now: clock.now().addingTimeInterval(0.49))
         #expect(held.phase == .hold)
-        let rested = ReprintRecipe(meters: store.menuBarMeters, automatic: true, currentMains: [:],
+        let rested = ReprintRecipe(meters: store.menuBarMeters,
             run: store.userRefreshRun, probingAccounts: store.probingAccounts, probeEndTimes: store.lastProbeEndTimes,
             spendInFlightProviders: store.apiSpendInFlightProviders, visibleWork: store.visibleRefreshWork, now: clock.now().addingTimeInterval(0.5))
         #expect(rested.phase == .rest)

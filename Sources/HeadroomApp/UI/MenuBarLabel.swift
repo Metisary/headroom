@@ -16,7 +16,7 @@ import HeadroomWidgetSharedUI
 /// The label is one rasterized `NSImage` swapped whole, so `contentTransition` has nothing to
 /// attach to; faking a digit roll would mean re-rasterizing frames on a timer.
 ///
-/// KTD13 (Oct 2026): slosh while a main account is probed, plus a four-frame print on its
+/// KTD13 (Oct 2026): slosh while a contributing account is probed, plus a four-frame print on its
 /// first live reading. The level stays fixed and the numeral still hard-cuts (M10A).
 struct MenuBarLabel: View {
     /// Which appearance the label paints for (L1A).
@@ -31,14 +31,13 @@ struct MenuBarLabel: View {
     let meters: [MenuBarMeter]
     let showsPercentage: Bool
     var appearance: Appearance = .pinnedDark
-    /// Providers whose pill sloshes (`UsageStore.menuBarUpdatingProviders`). Only the real
+    /// Pills with a probe in progress. Only the real
     /// status item passes any; the Settings specimens stay still.
-    var updatingProviders: Set<ProviderID> = []
+    var updatingPills: Set<MenuBarPillID> = []
     var automatic = false
     /// Appearance is independent: Settings follows the live palette but always stays still.
     var motionEnabled = false
-    var sourceAccounts: [ProviderID: AccountKey] = [:]
-    var probeEndTimes: [ProviderID: Date] = [:]
+    var probeEndTimes: [MenuBarPillID: Date] = [:]
     /// The status item always draws `.standard`; a narrow Settings pill card passes `.compact`.
     var metrics: MenuBarPillMetrics = .standard
     /// CA-MB1 (KTD7): whether explicit pills carry their provider's mark
@@ -72,7 +71,7 @@ struct MenuBarLabel: View {
             .onChange(of: motionInput, initial: true) { _, input in
                 guard input.enabled else { slosh.suspend(); return }
                 slosh.update(meters: input.meters, automatic: input.automatic, updating: input.updating,
-                             reduceMotion: input.reduceMotion, sourceAccounts: input.sources,
+                             reduceMotion: input.reduceMotion,
                              probeEndTimes: input.ends, clockEnabled: input.pinnedDate == nil, at: input.pinnedDate ?? Date())
             }
             .onDisappear { slosh.suspend() }
@@ -82,15 +81,14 @@ struct MenuBarLabel: View {
         let meters: [MenuBarMeter]
         let automatic: Bool
         let enabled: Bool
-        let updating: Set<ProviderID>
+        let updating: Set<MenuBarPillID>
         let reduceMotion: Bool
-        let sources: [ProviderID: AccountKey]
-        let ends: [ProviderID: Date]
+        let ends: [MenuBarPillID: Date]
         let pinnedDate: Date?
     }
     private var motionInput: MotionInput {
         MotionInput(meters: meters, automatic: automatic, enabled: motionEnabled,
-                    updating: updatingProviders, reduceMotion: reduceMotion, sources: sourceAccounts, ends: probeEndTimes, pinnedDate: pinnedDate)
+                    updating: updatingPills, reduceMotion: reduceMotion, ends: probeEndTimes, pinnedDate: pinnedDate)
     }
 
     /// Read inside `body` so SwiftUI's observation tracking re-renders the image the moment
@@ -112,23 +110,17 @@ struct MenuBarStatusLabel: View {
 
     var body: some View {
         let _ = BenchCounters.hit("MenuBarStatusLabel")
-        let sources = Dictionary(uniqueKeysWithValues: store.providerOrder.map {
-            ($0, store.displayPrimaryKey(for: $0) ?? AccountKey(providerID: $0, accountID: .primary))
-        })
-        let ends = store.lastProbeEndTimes
+        let meters = store.menuBarMeters
         MenuBarLabel(
-            meters: store.menuBarMeters,
+            meters: meters,
             showsPercentage: store.showMenuBarPercentage,
             // L1A: only the real status item follows the live menu bar. The Settings
             // specimens follow that same palette with their motion explicitly disabled.
             appearance: .menuBar,
-            updatingProviders: store.menuBarUpdatingProviders,
+            updatingPills: store.menuBarUpdatingPills(meters),
             automatic: store.menuBarFillSource.providerIDs == nil,
             motionEnabled: true,
-            sourceAccounts: sources,
-            probeEndTimes: Dictionary(uniqueKeysWithValues: sources.compactMap { provider, key in
-                ends[key].map { (provider, $0) }
-            }),
+            probeEndTimes: store.menuBarProbeEnds(meters),
             showsMarks: store.menuBarShowsMarks
         )
     }
@@ -305,21 +297,25 @@ enum MenuBarLabelRenderer {
     ) -> MenuBarLabelRenderResult {
         let numeralFont = font(for: metrics)
         let visibleMeters = meters.isEmpty ? [MenuBarMeter(summary: .neutral, fill: nil)] : meters
-        let measured = visibleMeters.map { meter -> (meter: MenuBarMeter, textSize: NSSize?, mark: NSImage?) in
+        let measured = visibleMeters.enumerated().map { index, meter in
+            let continuesProvider = index > 0 && meter.providerID != nil
+                && meter.providerID == visibleMeters[index - 1].providerID
             // CA-MB1/CA-MB2 (KTD7): the automatic summary is marked whatever `showsMarks`
             // says; a provider with no artwork reserves no box.
-            let mark = meter.showsMark(explicitPillsMarked: showsMarks)
+            let mark = !continuesProvider && meter.showsMark(explicitPillsMarked: showsMarks)
                 ? meter.providerID.flatMap { BrandIconImage.vector(for: $0, isDark: palette.isDarkMenuBar) }
                 : nil
-            guard showsPercentage, !meter.summary.isNeutral else { return (meter, nil, mark) }
-            return (meter, (meter.summary.text as NSString).size(withAttributes: [.font: numeralFont]), mark)
+            let textSize = showsPercentage && !meter.summary.isNeutral
+                ? (meter.summary.text as NSString).size(withAttributes: [.font: numeralFont]) : nil
+            return (meter: meter, textSize: textSize, mark: mark, continuesProvider: continuesProvider)
         }
         let layout = MenuBarLabelGeometry.layout(
             items: measured.map {
                 MenuBarLabelGeometry.Item(
                     textWidth: $0.textSize.map { Double(ceil($0.width)) },
                     needsAttention: $0.meter.summary.needsAttention,
-                    hasMark: $0.mark != nil
+                    hasMark: $0.mark != nil,
+                    continuesProvider: $0.continuesProvider
                 )
             },
             showsPercentage: showsPercentage,

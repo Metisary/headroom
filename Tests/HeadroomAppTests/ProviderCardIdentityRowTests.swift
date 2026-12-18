@@ -479,7 +479,7 @@ struct IdentityRowHelpTests {
             showsConnectedChip: false,
             bankedPhrase: "2 banked resets available — a full reset refreshes the 5-hour and weekly windows"
         )
-        #expect(label == "Personal, Plus plan, Main account, shown in the menu bar and widgets, signed in as a@example.com, 2 banked resets available — a full reset refreshes the 5-hour and weekly windows")
+        #expect(label == "Personal, Plus plan, Main account, shown in widgets, signed in as a@example.com, 2 banked resets available — a full reset refreshes the 5-hour and weekly windows")
     }
 }
 

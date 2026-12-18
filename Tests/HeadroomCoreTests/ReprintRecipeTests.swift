@@ -21,9 +21,15 @@ struct ReprintRecipeTests {
                         refreshing: Bool = true, clear: Double? = nil, automatic: Bool = false,
                         mains: [ProviderID: AccountKey]? = nil, reduceMotion: Bool = false) -> ReprintRecipe {
         let selected = selected ?? Array(ids.prefix(3))
+        let sources = mains ?? Dictionary(uniqueKeysWithValues: ids.map { ($0, key($0)) })
+        let shown = automatic ? [MenuBarMeter(
+            summary: .init(text: "50%", providerID: .codex, detail: nil, isNeutral: false),
+            fill: nil, isAutomaticSummary: true, refreshKeys: Array(sources.values)
+        )] : meters(selected).map { meter in
+            MenuBarMeter(summary: meter.summary, fill: meter.fill, sourceAccountKey: meter.providerID.flatMap { sources[$0] })
+        }
         return ReprintRecipe(
-            meters: automatic ? [.init(summary: .init(text: "50%", providerID: .codex, detail: nil, isNeutral: false), fill: nil)] : meters(selected),
-            automatic: automatic, currentMains: mains ?? Dictionary(uniqueKeysWithValues: ids.map { ($0, key($0)) }),
+            meters: shown,
             run: .init(startedAt: date(0), entries: entries, refreshingClearedAt: clear.map(date)),
             probingAccounts: probing, probeEndTimes: ends, spendInFlightProviders: spend,
             visibleWork: .init(isInFlight: refreshing && entries.values.contains { $0.origin != .setupCheck }, clearedAt: clear.map(date)), now: date(time), reduceMotion: reduceMotion
@@ -80,13 +86,13 @@ struct ReprintRecipeTests {
         }
     }
 
-    @Test func mainActionFadesOnlyItsOwnPillAndExtraActionOnlySloshes() {
+    @Test func mainActionFadesOnlyItsOwnPillAndUnshownExtraDoesNotSlosh() {
         let main = recipe([key(.claude): entry(origin: .accountAction)], at: 0.3, probing: [key(.claude)])
         #expect(main.pills[0].ink == .ghost && main.pills[0].isSloshing)
         #expect(main.pills.dropFirst().allSatisfy { $0.ink == .full && !$0.isSloshing })
         let extra = key(.claude, AccountID("work"))
         let result = recipe([extra: entry(origin: .accountAction)], at: 0.3, probing: [extra])
-        #expect(result.pills[0].ink == .full && result.pills[0].isSloshing)
+        #expect(result.pills[0].ink == .full && !result.pills[0].isSloshing)
     }
 
     @Test func setupOnlyWorkLeavesTheButtonEnabledAndInkUntouched() {
@@ -123,8 +129,7 @@ struct ReprintRecipeTests {
     }
 
     @Test func spendOnlyWithoutASubscriptionRunStillWorks() {
-        let result = ReprintRecipe(meters: meters([.claude, .grok]), automatic: false,
-            currentMains: [:], run: nil, probingAccounts: [], probeEndTimes: [:], spendInFlightProviders: [.claude],
+        let result = ReprintRecipe(meters: meters([.claude, .grok]), run: nil, probingAccounts: [], probeEndTimes: [:], spendInFlightProviders: [.claude],
             visibleWork: .init(isInFlight: true), now: date(4))
         #expect(result.phase == .spendTail && !result.isEnabled)
         #expect(result.pills[0].isSloshing && !result.pills[1].isSloshing)
@@ -136,7 +141,7 @@ struct ReprintRecipeTests {
     }
 
     @Test func automaticUsesAllMainsEvenWhenTheSummaryNamesCodexAndPrintsDecorativeLevel() {
-        let pending = recipe([key(.claude): entry()], at: 0.3, probing: [key(.grok, AccountID("extra"))], automatic: true)
+        let pending = recipe([key(.claude): entry()], at: 0.3, probing: [key(.grok)], automatic: true)
         #expect(pending.pills.count == 1)
         #expect(pending.pills[0].id == "automatic")
         #expect(pending.pills[0].ink == .ghost && pending.pills[0].isSloshing)
