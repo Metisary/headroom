@@ -517,7 +517,7 @@ For signed builds, follow [Build with your own Apple team](CONTRIBUTING.md#build
 `Config/Local.xcconfig`. Keep the shared iCloud KVS identifier independent of each target's
 bundle ID. The Mac app reads its group and widget ID from `Config/Headroom-Info.plist`
 merged into Xcode's generated plist. Before `HeadroomApp.main()`, a real bundled launch
-copies upstream settings once into an empty destination domain. Demos, diagnostics, tests
+copies upstream settings once (never `SU*` or `companionSync.*` keys) and keeps existing values. Demos, diagnostics, tests
 and unbundled launches skip this migration.
 
 ## Official release operations

@@ -2,20 +2,21 @@ import Foundation
 
 public enum MacDefaultsMigration {
     private static let upstreamID = "com.kylezantos.headroom"
+    private static let marker = "upstreamDefaultsImported.v1"
 
-    public static func copyIfNeeded(
-        to bundleID: String?,
-        source: UserDefaults = .standard,
-        destination: UserDefaults = .standard
-    ) {
-        guard let bundleID, bundleID != upstreamID,
-              destination.persistentDomain(forName: bundleID)?.isEmpty != false else { return }
+    public static func copyIfNeeded(to bundleID: String?, defaults: UserDefaults = .standard) {
+        guard let bundleID, bundleID != upstreamID else { return }
+        // A probe, a demo or AppKit can write here before the first regular launch,
+        // so the marker decides, not an empty domain.
+        let existing = defaults.persistentDomain(forName: bundleID) ?? [:]
+        guard existing[marker] == nil else { return }
 
-        // Commit the marker with the settings. A launch interrupted before this
-        // one domain write can retry without mistaking a partial copy for user data.
-        let upstream = source.persistentDomain(forName: upstreamID) ?? [:]
-        var settings = upstream.filter { !$0.key.hasPrefix("SU") }
-        settings["upstreamDefaultsImported.v1"] = true
-        destination.setPersistentDomain(settings, forName: bundleID)
+        // Sparkle's state belongs to the upstream app, and the sync lineage to its iCloud store.
+        var settings = (defaults.persistentDomain(forName: upstreamID) ?? [:])
+            .filter { !$0.key.hasPrefix("SU") && !$0.key.hasPrefix("companionSync.") }
+            .merging(existing) { _, current in current }
+        // One domain write commits the marker with the settings, so an interrupted launch retries.
+        settings[marker] = true
+        defaults.setPersistentDomain(settings, forName: bundleID)
     }
 }

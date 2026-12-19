@@ -317,8 +317,13 @@ fi
 BUILD_SETTINGS="$(xcodebuild "${BUILD_ARGS[@]}" -showBuildSettings -json)"
 APP_ID="$(build_setting PRODUCT_BUNDLE_IDENTIFIER)"
 WIDGET_ID="$(build_setting HEADROOM_MAC_WIDGET_BUNDLE_ID)"
-TEAM_IDENTIFIER="$(build_setting DEVELOPMENT_TEAM)"
-KVS_IDENTIFIER="$(build_setting HEADROOM_KVS_IDENTIFIER)"
+if [[ "${HEADROOM_ENABLE_ICLOUD_ENTITLEMENT}" == "1" ]]; then
+  if ! TEAM_IDENTIFIER="$(build_setting DEVELOPMENT_TEAM)"; then
+    echo "The iCloud entitlement needs a Team ID. Set DEVELOPMENT_TEAM in Config/Local.xcconfig." >&2
+    exit 65
+  fi
+  KVS_IDENTIFIER="$(build_setting HEADROOM_KVS_IDENTIFIER)"
+fi
 HEADROOM_APP_GROUP_IDENTIFIER="$(build_setting HEADROOM_APP_GROUP_IDENTIFIER)"
 validate_provisioning_profiles
 

@@ -78,13 +78,14 @@ both files.
 3. Run `xcodegen generate`. Build the `HeadroomIOS` scheme for your device in Xcode.
 4. For a Mac build with iCloud, set `HEADROOM_CODESIGN_IDENTITY` to your signing identity,
    `HEADROOM_PROVISIONING_PROFILE` to the Mac app profile path and
-   `HEADROOM_WIDGET_PROVISIONING_PROFILE` to the separate Mac widget profile path.
+   `HEADROOM_WIDGET_PROVISIONING_PROFILE` to the separate Mac widget profile path. Let Xcode create
+   both by building the `Headroom` scheme signed: the script rejects profiles named by hand.
    Run `HEADROOM_ENABLE_ICLOUD_ENTITLEMENT=1 ./Scripts/build-app.sh`. Without this flag the
    script omits iCloud entitlements.
 
 Before switching, disable the old Mac login item, quit the old app and replace it. Different IDs
 can run together and share the same Headroom support folder. The first regular launch copies
-settings into an empty domain, excluding Sparkle settings. Remove the old iPhone app before
+your settings once, except Sparkle and iPhone sync state, and keeps any already set. Remove the old iPhone app before
 installing yours because both handle `headroom://` links.
 
 ## How the code works
