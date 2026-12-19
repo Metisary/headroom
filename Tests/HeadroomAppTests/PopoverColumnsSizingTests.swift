@@ -467,6 +467,119 @@ struct PopoverColumnsSizingTests {
         #expect(fragments.allSatisfy { $0.column == 0 && $0.isFirstFragment })
     }
 
+    @Test func manualPlacementKeepsTheSpendCardInOrderAndNeverSplitsAProvider() {
+        let saved = PopoverCardArrangement(columns: [[.spend, .provider(.claude)], [.provider(.codex)]])
+        for horizontal in [true, false] {
+            let placement = ArrangedPopoverColumns(
+                saved, visible: [.provider(.codex), .provider(.claude), .spend], allowsHorizontalExpansion: horizontal
+            )
+            let cards = PopoverCardFragment.fragments(slots: placement.slots, plan: placement.plan)
+            #expect(cards.map(\.id) == ["spend#0", "claude#0", "codex#0"])
+            #expect(cards.map(\.column) == (horizontal ? [0, 0, 1] : [0, 0, 0]))
+            #expect(cards.allSatisfy { $0.accountRange == nil && $0.isFirstFragment })
+        }
+        for one in [PopoverCardID.provider(.claude), .provider(.codex)] {
+            let placement = ArrangedPopoverColumns(saved, visible: [one], allowsHorizontalExpansion: true)
+            #expect(placement.plan.columnCount == 1)
+            #expect(placement.slots.count == 1)
+        }
+    }
+
+    /// Heights belong to the automatic layout. A saved arrangement neither uses nor overwrites
+    /// them, so Reset can plan its first frame from what the last automatic close saved.
+    @Test func aSavedArrangementLeavesTheAutomaticHeightsForReset() async {
+        let accounts = slots(.claude, 10)
+        var saved: [String: Double] = [:]
+        let model = PopoverPlanModel(cap: 640, savedHeights: { _ in saved }, saveHeights: { values, _ in saved = values })
+        model.update(slots: accounts)
+        await measure(model, accounts, height: 90)
+        #expect(model.popoverDidClose() == 2)
+        let automatic = saved
+        #expect(automatic.count == 10)
+        let placement = ArrangedPopoverColumns(
+            PopoverCardArrangement(columns: [[.provider(.claude), .spend], []]),
+            visible: [.provider(.claude), .spend], allowsHorizontalExpansion: true
+        )
+        model.update(slots: placement.slots, arranged: true)
+        await measure(model, placement.slots, height: 990)
+        #expect(model.popoverDidClose(arrangement: placement) == 1)
+        #expect(saved == automatic)
+        #expect(model.drawnPlan(for: accounts, estimatedHeights: { [:] }).columnCount == 2)
+        model.update(slots: accounts)
+        model.popoverDidClose()
+        #expect(saved == automatic)
+    }
+
+    @Test func editorSeedsOneTilePerProviderAndClosingIgnoresAnUnfinishedDrag() throws {
+        let store = PopoverRenderHarness.multiStore(for: .multiProviders)
+        let all = slots(.claude, 4) + slots(.codex, 1) + slots(.grok, 1) + slots(.cursor, 1) + [.spend]
+        let automatic = AccountColumnsPlan(columnCount: 2, splitIndex: 2, itemIDs: all.map(\.id), generation: 0)
+        let editor = PopoverCardEditor()
+        editor.begin(fragments: PopoverCardFragment.fragments(slots: all, plan: automatic), in: store)
+        let draft = try #require(editor.draft)
+        #expect(draft.columns == [[.provider(.claude)], [.provider(.codex), .provider(.grok), .provider(.cursor), .spend]])
+        let completed = draft.moving(.spend, to: PopoverCardSlot(column: 0, row: 0))
+        editor.commit(completed)
+        let preview = completed.moving(.provider(.cursor), to: PopoverCardSlot(column: 0, row: 0))
+        #expect(store.popoverCardArrangement == nil)
+        editor.close(in: store)
+        editor.commit(preview)
+        #expect(editor.draft == nil)
+        #expect(!editor.keepsWidth)
+        #expect(store.popoverCardArrangement == completed)
+        store.setExpandAccountsHorizontally(false)
+        editor.begin(fragments: [], in: store)
+        #expect(editor.draft == completed)
+        editor.reset(in: store)
+        editor.close(in: store)
+        #expect(store.popoverCardArrangement == nil)
+    }
+
+    @Test func arrowsAndPointerMovesUseTheSameSlotsIncludingAnEmptyColumn() throws {
+        let id = PopoverCardID.provider(.codex)
+        let start = PopoverCardArrangement(columns: [[.spend, id], []])
+        let slot = try #require(start.slot(of: id))
+        let grid = PopoverTileGrid(metrics: .popover, tileHeight: 41, gap: 10)
+        let up = start.moving(id, to: slot.moved(.up))
+        #expect(up.columns == [[id, .spend], []])
+        #expect(up.moving(id, to: PopoverCardSlot(column: 0, row: 0).moved(.down)) == start)
+        #expect(start.moving(id, to: slot.moved(.down)) == start)
+        #expect(start.moving(id, to: grid.drop(at: CGPoint(x: 20, y: 12))) == up)
+        let across = start.moving(id, to: slot.moved(.right))
+        #expect(across.columns == [[.spend], [id]])
+        #expect(start.moving(id, to: grid.drop(at: CGPoint(x: 500, y: 150))) == across)
+        let right = try #require(across.slot(of: id))
+        #expect(across.moving(id, to: right.moved(.left)) == up)
+        #expect(grid.size(for: start) == grid.size(for: across))
+    }
+
+    @Test(arguments: AccountLayout.allCases)
+    func aSavedColumnKeepsTwentyAccountsTogetherAndRespectsVerticalScrolling(_ layout: AccountLayout) async throws {
+        let pairs = DemoFixture.generatedAccounts(provider: .claude, count: 20)
+            + DemoFixture.generatedAccounts(provider: .codex, count: 1)
+        let store = await store(pairs, layout: layout)
+        let saved = PopoverCardArrangement(columns: [[.provider(.codex)], [.provider(.claude)]])
+        store.setPopoverCardArrangement(saved)
+        let hosted = await host(store, visibleScreenHeight: 700)
+        defer { hosted.teardown() }
+        #expect(hosted.size.width == 750)
+        let scroll = try #require(hosted.scroll)
+        #expect(scroll.content > scroll.viewport)
+        store.setExpandAccountsHorizontally(false)
+        await hosted.settle()
+        #expect(hosted.size.width == 384)
+        #expect(store.popoverCardArrangement == saved)
+        store.setExpandAccountsHorizontally(true)
+        await hosted.settle()
+        #expect(hosted.size.width == 750)
+        store.setPopoverCardArrangement(PopoverCardArrangement(columns: [[], [.provider(.codex), .provider(.claude)]]))
+        await hosted.settle()
+        #expect(hosted.size.width == 384)
+        store.setPopoverCardArrangement(nil)
+        await hosted.settle()
+        #expect(hosted.size.width == 750)
+    }
+
     @Test func shellWidthsAreOneOrExactlyTwoCards() {
         #expect(PopoverCardMetrics.shellWidth(columns: 1) == 384)
         #expect(PopoverCardMetrics.shellWidth(columns: 2) == 750)
@@ -522,9 +635,11 @@ struct PopoverColumnsSizingTests {
         }
     }
 
-    private func host(_ store: UsageStore, visibleScreenHeight: CGFloat? = nil) async -> Hosted {
+    private func host(
+        _ store: UsageStore, visibleScreenHeight: CGFloat? = nil, editor: PopoverCardEditor = PopoverCardEditor()
+    ) async -> Hosted {
         let hosting = NSHostingView(rootView: AnyView(PopoverView(
-            store: store, onOpenSettings: {}, visibleScreenHeightOverride: visibleScreenHeight
+            store: store, onOpenSettings: {}, visibleScreenHeightOverride: visibleScreenHeight, cardEditor: editor
         )))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 1100),
@@ -571,6 +686,48 @@ struct PopoverColumnsSizingTests {
         )
         await store.refreshAll()
         return store
+    }
+
+    @Test func aHostedEditorAlwaysHasTwoColumnsAndSavesWhenThePopoverDisappears() async throws {
+        let store = await store(DemoFixture.generatedAccounts(provider: .claude, count: 2))
+        store.setExpandAccountsHorizontally(false)
+        let editor = PopoverCardEditor()
+        let hosted = await host(store, editor: editor)
+        defer { hosted.teardown() }
+        let all = slots(.claude, 2)
+        let plan = AccountColumnsPlan(columnCount: 1, splitIndex: 2, itemIDs: all.map(\.id), generation: 0)
+        let cards = PopoverCardFragment.fragments(slots: all, plan: plan)
+        editor.begin(fragments: cards, in: store)
+        await hosted.settle()
+        #expect(hosted.size.width == 750)
+        #expect(hosted.scroll == nil)
+        let draft = try #require(editor.draft)
+        editor.commit(draft.moving(.provider(.claude), to: PopoverCardSlot(column: 1, row: 0)))
+        await hosted.settle()
+        #expect(store.popoverCardArrangement == nil)
+        hosted.hosting.rootView = AnyView(EmptyView())
+        await hosted.settle()
+        #expect(editor.draft == nil)
+        #expect(!editor.keepsWidth)
+        #expect(store.popoverCardArrangement?.columns == [[], [.provider(.claude)]])
+        #expect(ArrangedPopoverColumns.current(in: store)?.plan.columnCount == 1)
+    }
+
+    @Test func closingWithoutADropKeepsAutomaticWhileDoneSavesTheDraft() {
+        let store = PopoverRenderHarness.multiStore(for: .multiProviders)
+        let editor = PopoverCardEditor()
+        let cards = [PopoverCardFragment(id: "claude#0", providerID: .claude, accountRange: nil,
+                                         isFirstFragment: true, column: 0)]
+        editor.begin(fragments: cards, in: store)
+        editor.close(in: store)
+        #expect(store.popoverCardArrangement == nil)
+        editor.begin(fragments: cards, in: store)
+        editor.save(in: store)
+        #expect(editor.draft == nil)
+        #expect(editor.keepsWidth)
+        #expect(store.popoverCardArrangement?.columns.first?.first == .provider(.claude))
+        editor.close(in: store)
+        #expect(!editor.keepsWidth)
     }
 
     @Test func oneAccountKeepsTheSingleColumnWidth() async {

@@ -19,6 +19,7 @@ public struct Preferences: @unchecked Sendable { // UserDefaults is thread-safe
         static let showMenuBarMarks = "showMenuBarMarks"
         static let usagePercentageMode = "usagePercentageMode"
         static let accountTitleInk = "accountTitleInk"
+        static let popoverCardArrangement = "popoverCardArrangement"
         static let accountLayout = "accountLayout"
         static let expandAccountsHorizontally = "expandAccountsHorizontally"
         static let useEmailAsAccountName = "useEmailAsAccountName"
@@ -138,6 +139,22 @@ public struct Preferences: @unchecked Sendable { // UserDefaults is thread-safe
             return layout
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.accountLayout) }
+    }
+
+    /// An absent key keeps the automatic account split, including on upgrades.
+    public var popoverCardArrangement: PopoverCardArrangement? {
+        get {
+            guard let columns = defaults.array(forKey: Key.popoverCardArrangement) as? [[String]] else { return nil }
+            let stored = PopoverCardArrangement(columns: columns.map { $0.compactMap(PopoverCardArrangement.CardID.init(stored:)) })
+            return stored.isEmpty ? nil : stored
+        }
+        nonmutating set {
+            guard let newValue, !newValue.isEmpty else {
+                defaults.removeObject(forKey: Key.popoverCardArrangement)
+                return
+            }
+            defaults.set(newValue.columns.map { $0.map(\.stored) }, forKey: Key.popoverCardArrangement)
+        }
     }
 
     /// Desktop naming only; saved registry labels and phone/widget projections stay intact.

@@ -287,10 +287,12 @@
 		592A3A05A7431A95FCC2189E /* CompanionDemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E66E67262C892788840900 /* CompanionDemoData.swift */; };
 		5932DCA0009D30C7F439EEC0 /* MeterStyleTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C641BB6DB069704433171B8 /* MeterStyleTile.swift */; };
 		5987DD62766DC3EECA4B96C3 /* PhoneMenuBarStripModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A81A767D44BE6B73CC0134 /* PhoneMenuBarStripModel.swift */; };
+		598AC868AA70ABC39AD1973F /* PopoverCardArranger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6426A3798278218092E62E4D /* PopoverCardArranger.swift */; };
 		5A40EA8685741CD9AD7DFA21 /* AntigravityConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B16C47E373B50FF0722668B /* AntigravityConnection.swift */; };
 		5AEA213A9A00A042EED6986D /* DemoScreenshotData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A8213B7FFB5B4995CB983C /* DemoScreenshotData.swift */; };
 		5B66665B700965FBCFC93DBE /* MirrorPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E25CC17492F28F0E69876941 /* MirrorPresentation.swift */; };
 		5BE00F1CEAE1B3A5BA079543 /* LaneSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C0D46544DF7793280C86B5 /* LaneSchedule.swift */; };
+		5BFEC276A680F14E2BCAE594 /* PopoverCardArrangement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B68D310C30A0DB5649CCAB2 /* PopoverCardArrangement.swift */; };
 		5C29DD87D44B30D832AD26A0 /* SkeletonMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D0BF529D940EBAFE539D47 /* SkeletonMeter.swift */; };
 		5C5A40622D2287D76E49CDF7 /* IdentityRowResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 917F596AFC993E54C063DBA9 /* IdentityRowResolver.swift */; };
 		5D06A1970EF908A65ABBD941 /* UsageBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E4D55224D293D0265BE89B /* UsageBarView.swift */; };
@@ -452,6 +454,7 @@
 		959AE719260D8E5F925ACCD5 /* HeadroomWidgetContainerBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D7ED0585073F5F5D27320A1 /* HeadroomWidgetContainerBackground.swift */; };
 		9640056C4B3B4D51ED558071 /* MeterGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FA110A99259E1A7135EC69 /* MeterGauge.swift */; };
 		965B242E1A65C3A896067132 /* CompanionSyncModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF0EAE65138B3BD555EEACD /* CompanionSyncModels.swift */; };
+		96A7C0DE550F80A150B7D171 /* PopoverCardArrangement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B68D310C30A0DB5649CCAB2 /* PopoverCardArrangement.swift */; };
 		971ADDC82367432BEDB2CA17 /* CompanionCacheCoordination.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF78975454C1C4864B6B46AE /* CompanionCacheCoordination.swift */; };
 		972FC01C83618784400107C8 /* HeadroomWidgetLockScreenCircles.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE8A6670D6A569D5C511C66 /* HeadroomWidgetLockScreenCircles.swift */; };
 		9743E330418DC4B3CEF0D166 /* WidgetWindowRanking.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D5513C2AB2C61E436AB502 /* WidgetWindowRanking.swift */; };
@@ -509,6 +512,7 @@
 		A732EFDCB64C894F0F173B2D /* DemoSettingsDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B0C4298873C9CDC3EA867B /* DemoSettingsDependencies.swift */; };
 		A7C05AAD6D89D05EE7AE3899 /* PhoneSpendCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EAC8682BF1F21248D8770E3 /* PhoneSpendCard.swift */; };
 		A7C4BE377B15415C81E20452 /* UsageSeverityColorValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6FB36FA1D8A9F900DE5E146 /* UsageSeverityColorValues.swift */; };
+		A7D717648222F6DFEF663DD7 /* PopoverCardArrangement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B68D310C30A0DB5649CCAB2 /* PopoverCardArrangement.swift */; };
 		A937159B3B4D56A9F8BFB6A4 /* PhoneDirectSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1826D0F89E6CFF9E00B1B0 /* PhoneDirectSyncManager.swift */; };
 		AB4FA361DCBD77CBFBA6277C /* AccountRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F81B2B4E053B23EBFA0DBCD /* AccountRegistry.swift */; };
 		AB9DE89E3855B8D08F5F05E5 /* HalftonePillRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D943C3629B5B80B1861F7DA9 /* HalftonePillRow.swift */; };
@@ -841,6 +845,7 @@
 		099143282D2BCC6C705427BC /* WidgetSnapshotExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotExporter.swift; sourceTree = "<group>"; };
 		0A96F8FE3BA28A1820259476 /* HeadroomIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HeadroomIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0B1C4C6BA491BBBFD084C67C /* HeadroomWidgetEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadroomWidgetEntry.swift; sourceTree = "<group>"; };
+		0B68D310C30A0DB5649CCAB2 /* PopoverCardArrangement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverCardArrangement.swift; sourceTree = "<group>"; };
 		0C641BB6DB069704433171B8 /* MeterStyleTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeterStyleTile.swift; sourceTree = "<group>"; };
 		0C7F20A6C8A9A9104F120AC5 /* FreshnessStamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreshnessStamp.swift; sourceTree = "<group>"; };
 		0CE3E0A64B321BCD7FDD13A6 /* UsageContinuityCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageContinuityCache.swift; sourceTree = "<group>"; };
@@ -993,6 +998,7 @@
 		62EBD29443DF455AEFD41011 /* DirectSyncSnapshotCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectSyncSnapshotCache.swift; sourceTree = "<group>"; };
 		6363CD7CEF7AE42AD7A72544 /* HeadroomWidgetLockScreenBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadroomWidgetLockScreenBody.swift; sourceTree = "<group>"; };
 		63F64121B635592107146CA3 /* WidgetsGallerySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetsGallerySection.swift; sourceTree = "<group>"; };
+		6426A3798278218092E62E4D /* PopoverCardArranger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverCardArranger.swift; sourceTree = "<group>"; };
 		643CAAB84FE1664F464691AC /* opencode-dark.svg */ = {isa = PBXFileReference; path = "opencode-dark.svg"; sourceTree = "<group>"; };
 		647B97436A2026E1B0F66065 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		64DC1DD9F2C0942F7561C239 /* PopoverTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverTuning.swift; sourceTree = "<group>"; };
@@ -1351,6 +1357,7 @@
 				368710686B033F2FD75F9DE0 /* NotificationPreferences.swift */,
 				3C771C4F2DBA0F0D63474BDB /* PhoneDisplayPreferences.swift */,
 				598AABEACCA6416D2117F1DA /* PhoneSettingsPresentation.swift */,
+				0B68D310C30A0DB5649CCAB2 /* PopoverCardArrangement.swift */,
 				D3E94962CE286BEB04CB86DC /* Preferences.swift */,
 				61109A4CD2AA6730B095FD79 /* SessionReliabilityRecord.swift */,
 				C025DD0467C17BEED8A13DCE /* SettingsPane.swift */,
@@ -1653,6 +1660,7 @@
 				58BC98FEFB1B6841B9079A75 /* MiniPillPreviewHarness.swift */,
 				83D22F57070B5794BFECADE3 /* NotificationsSettingsPane.swift */,
 				31E898AC2EE39858F1970170 /* OpticalLeading.swift */,
+				6426A3798278218092E62E4D /* PopoverCardArranger.swift */,
 				F7CAA390DFD7EF58405BEEE1 /* PopoverColumnsLayout.swift */,
 				2A351B54EC32F31BC3C9FC6F /* PopoverPlanModel.swift */,
 				64DC1DD9F2C0942F7561C239 /* PopoverTuning.swift */,
@@ -2441,6 +2449,7 @@
 				9CF75A07BDBA41AD1B903660 /* PlanCapsulePresentation.swift in Sources */,
 				032216F6B5B8BCFA1E29DA2E /* PlanLabelPresentation.swift in Sources */,
 				56BAE387366F3D2ABFBDBBE1 /* PollingEngine.swift in Sources */,
+				96A7C0DE550F80A150B7D171 /* PopoverCardArrangement.swift in Sources */,
 				10BDACB4C950DBCDA4603D43 /* Preferences.swift in Sources */,
 				461264D34984B04423E2C1F1 /* ProviderAccountConfiguration.swift in Sources */,
 				C000604822EDE36CCB99D307 /* ProviderCapabilityPresentation.swift in Sources */,
@@ -2615,6 +2624,7 @@
 				C1CEC6FD61BF7C4DA8CC3C9D /* PlanCapsulePresentation.swift in Sources */,
 				F3531726051F40F3626CB501 /* PlanCapsuleRunLayout.swift in Sources */,
 				CF22CB3A48143FC447489CDE /* PlanLabelPresentation.swift in Sources */,
+				A7D717648222F6DFEF663DD7 /* PopoverCardArrangement.swift in Sources */,
 				3DD6B804FB72622C96A62C39 /* Preferences.swift in Sources */,
 				E9654D5DDED0DF587A024433 /* ProviderCapabilityPresentation.swift in Sources */,
 				3064B21F5FFC627E8F3ED6BE /* ProviderID.swift in Sources */,
@@ -2738,6 +2748,7 @@
 				D2AFD603422063F0D8C5566A /* OpticalLeading.swift in Sources */,
 				0A7E6FC306A8B682679DB334 /* PlanCapsule.swift in Sources */,
 				127C2CEBC3FB824015C52308 /* PlanCapsuleRunLayout.swift in Sources */,
+				598AC868AA70ABC39AD1973F /* PopoverCardArranger.swift in Sources */,
 				1825D4E6C44E9374CD721016 /* PopoverColumnsLayout.swift in Sources */,
 				7C2FCF4BA202ED7878B3E172 /* PopoverLoadingRenderHarness.swift in Sources */,
 				12A03F38BA43B7B4AE06B789 /* PopoverPlanModel.swift in Sources */,
@@ -2955,6 +2966,7 @@
 				4F3B1C3ACE44A02FD15906E6 /* PlanCapsulePresentation.swift in Sources */,
 				CFB0EEF89D2D47EAC2233951 /* PlanCapsuleRunLayout.swift in Sources */,
 				A27287B223C2650991FA44FD /* PlanLabelPresentation.swift in Sources */,
+				5BFEC276A680F14E2BCAE594 /* PopoverCardArrangement.swift in Sources */,
 				BC55235392E1308F98262826 /* Preferences.swift in Sources */,
 				CA28CD9E45B2656F4BAB18E8 /* ProviderAppEnum.swift in Sources */,
 				FCC1EC4F444F6383D5212A30 /* ProviderCapabilityPresentation.swift in Sources */,

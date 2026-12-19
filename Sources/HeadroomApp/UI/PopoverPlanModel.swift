@@ -25,6 +25,33 @@ struct PopoverColumnSlot: Equatable {
     static let spend = PopoverColumnSlot(id: spendID, providerID: nil)
 }
 
+/// A saved arrangement supplies the split directly. One slot per card keeps every
+/// account and its recovery header together, even when an entire column scrolls.
+@MainActor
+struct ArrangedPopoverColumns {
+    let slots: [PopoverColumnSlot]
+    let plan: AccountColumnsPlan
+
+    init(_ arrangement: PopoverCardArrangement, visible: [PopoverCardID], allowsHorizontalExpansion: Bool) {
+        let columns = arrangement.visibleColumns(for: visible)
+        let split = allowsHorizontalExpansion && columns.allSatisfy { !$0.isEmpty }
+        slots = columns.joined().map { card in
+            switch card {
+            case .provider(let id): PopoverColumnSlot(id: ProviderCardView.wholeCardSlotID(id), providerID: id)
+            case .spend: .spend
+            }
+        }
+        plan = AccountColumnsPlan(columnCount: split ? 2 : 1, splitIndex: split ? columns[0].count : slots.count,
+                                  itemIDs: slots.map(\.id), generation: 0)
+    }
+
+    static func current(in store: UsageStore) -> Self? {
+        store.popoverCardArrangement.map {
+            Self($0, visible: store.visiblePopoverCards, allowsHorizontalExpansion: store.expandAccountsHorizontally)
+        }
+    }
+}
+
 /// KTD3 / KTD10: the popover's column plan, owned by `PopoverView`. Measured heights stay out of
 /// observation, and so does the plan itself: the body observes only `drawnRevision`, which moves
 /// when a new plan draws differently. A height report never re-runs the popover body, and nor
@@ -59,6 +86,7 @@ final class PopoverPlanModel {
     @ObservationIgnored private let savedHeights: @MainActor (PopoverHeightsKey) -> [String: Double]
     @ObservationIgnored private let saveHeights: @MainActor ([String: Double], PopoverHeightsKey) -> Void
     @ObservationIgnored private var hasSeeded = false
+    @ObservationIgnored private var arranged = false
     /// The meter format the heights were drawn in, so they are saved under the right key.
     @ObservationIgnored private var format: GaugeFormat = MeterStyle.default.format
     @ObservationIgnored private var plannedFormat: GaugeFormat?
@@ -83,6 +111,14 @@ final class PopoverPlanModel {
         estimatedHeights: () -> [String: Double] = { [:] }
     ) -> AccountColumnsPlan {
         _ = drawnRevision
+        if arranged {
+            // Reset plans its first frame from the heights the last automatic close saved.
+            arranged = false
+            heights = [:]
+            hasSeeded = false
+            self.layout = nil
+            plan = nil
+        }
         self.format = format
         seedIfNeeded(slots: slots, allowsHorizontalExpansion: allowsHorizontalExpansion,
                      key: PopoverHeightsKey(layout: layout, format: format),
@@ -96,8 +132,9 @@ final class PopoverPlanModel {
         AccountColumnsPlanner.carried(plan, to: slots.map(\.placeholderItem))
     }
 
-    func update(slots newSlots: [PopoverColumnSlot]) {
-        guard newSlots != slots else { return }
+    func update(slots newSlots: [PopoverColumnSlot], arranged: Bool = false) {
+        guard newSlots != slots || self.arranged != arranged else { return }
+        self.arranged = arranged
         slots = newSlots
         slotIDs = newSlots.map(\.id)
         // Removed accounts' heights would otherwise linger for the life of the popover.
@@ -110,6 +147,8 @@ final class PopoverPlanModel {
     /// they only complete a replan that was waiting on them. Heights arrive from inside layout
     /// (`ColumnItemsStack`), so a replan they complete runs after the pass, not during it.
     func record(_ height: CGFloat, for id: String) {
+        // A saved arrangement needs no heights, so it keeps none.
+        guard !arranged else { return }
         let value = Double(height)
         if let old = heights[id], abs(old - value) <= AccountColumnsPlanner.heightTolerance { return }
         heights[id] = value
@@ -122,10 +161,16 @@ final class PopoverPlanModel {
         }
     }
 
-    func popoverDidClose() {
+    @discardableResult
+    func popoverDidClose(arrangement: ArrangedPopoverColumns? = nil) -> Int {
         generation += 1
+        if let arrangement {
+            update(slots: arrangement.slots, arranged: true)
+            return arrangement.plan.columnCount
+        }
         replanIfNeeded()
         saveHeights(heights, PopoverHeightsKey(layout: layout ?? .standard, format: format))
+        return Self.drawn(allowsHorizontalExpansion ? plan : nil, for: slots).columnCount
     }
 
     /// GF2: the first draw takes the heights saved at the last close and plans from them, so the
@@ -207,7 +252,7 @@ final class PopoverPlanModel {
     }
 
     private var needsReplan: Bool {
-        AccountColumnsPlanner.needsReplan(previous: plan, itemIDs: slotIDs, generation: generation)
+        !arranged && AccountColumnsPlanner.needsReplan(previous: plan, itemIDs: slotIDs, generation: generation)
     }
 
     private func replanIfNeeded() {

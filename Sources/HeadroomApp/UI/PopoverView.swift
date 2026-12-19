@@ -35,6 +35,7 @@ struct PopoverView: View {
     /// Hosted sizing tests supply a fixed screen height.
     var visibleScreenHeightOverride: CGFloat? = nil
 
+    @State var cardEditor = PopoverCardEditor()
     @State private var popoverWindow: NSWindow?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -75,7 +76,50 @@ struct PopoverView: View {
     var body: some View {
         let _ = BenchCounters.hit("PopoverView")
         // SQ1: a window shorter than the popover clips the card list, never the header.
-        PopoverTopPinnedLayout(reportIdealHeight: idealHeightReport) { timeline }
+        PopoverTopPinnedLayout(reportIdealHeight: idealHeightReport) {
+            // The surface sits inside the pinned layout, so a short window still shows its corners.
+            ZStack {
+                if let draft = cardEditor.draft {
+                    PopoverCardArranger(
+                        draft: draft, metrics: columnMetrics,
+                        onChange: { cardEditor.commit($0) },
+                        onReset: { cardEditor.reset(in: store) },
+                        onDone: { cardEditor.save(in: store) }
+                    )
+                    .padding(tuning.values.shellMargin)
+                    .frame(width: shellWidth(columns: 2))
+                } else {
+                    timeline
+                }
+            }
+            // One clean system surface: Liquid Glass on Tahoe, native material on Sequoia.
+            // Both paths own their full background so no redundant material muddies the host.
+            .modifier(PopoverSurfaceModifier(
+                cornerRadius: tuning.values.shellCornerRadius,
+                settings: surface,
+                forceSolid: forceSolidSurface
+            ))
+            // Capture the popover's hosting window so opening Settings can dismiss it.
+            .background(WindowAccessor(surface: surface, cornerRadius: tuning.values.shellCornerRadius) {
+                configurePopoverWindow($0, from: $1)
+            })
+        }
+        // Keep the close handler above both branches. Entering Edit removes the live
+        // cards, but only closing the window should commit and plan the next open.
+        .onDisappear {
+            cardEditor.close(in: store)
+            let count = columns.popoverDidClose(arrangement: ArrangedPopoverColumns.current(in: store))
+            if let popoverWindow { planVerticalCardsHeight(under: popoverWindow) }
+            fitPopoverWindow(columns: count)
+        }
+        // SQ1 / GF1: each open refits the reused window to the last ideal height.
+        .onAppear { if fitsMenuBarWindowHeight { heightFitter.scheduleFit() } }
+        // G1A: the popover is the only surface with a title-ink choice, so this is the
+        // one place it enters the view tree (the Settings specimen sets its own).
+        .environment(\.accountTitleInk, store.accountTitleInk)
+        .environment(\.headroomTuning, tuning.values)
+        // D7/AE7 (OpenCode plan): the built-in OpenCode sign-in warning.
+        .builtInSignInConfirmation()
     }
 
     /// GF2: every slot's first-open stand-in height, keyed as `ProviderCardView.columnSlots`
@@ -205,7 +249,8 @@ struct PopoverView: View {
                 (accountsByVisibleProvider[id] ?? []).map(\.key)
             }
             // R5: accounts in provider order, then Make Main order, then the spend card.
-            let columnSlots = store.providerOrder.flatMap { id in
+            let arranged = ArrangedPopoverColumns.current(in: store)
+            let columnSlots = arranged?.slots ?? store.providerOrder.flatMap { id in
                 ProviderCardView.columnSlots(
                     providerID: id,
                     entries: entriesByProvider[id] ?? [],
@@ -216,7 +261,7 @@ struct PopoverView: View {
                     antigravityRowVisibility: store.antigravityRowVisibility
                 )
             } + (store.apiSpendProviderOrder.isEmpty ? [] : [PopoverColumnSlot.spend])
-            let columnPlan = columns.drawnPlan(
+            let columnPlan = arranged?.plan ?? columns.drawnPlan(
                 for: columnSlots, allowsHorizontalExpansion: store.expandAccountsHorizontally,
                 layout: store.accountLayout,
                 format: store.meterStyle.format,
@@ -267,7 +312,7 @@ struct PopoverView: View {
                 }
             )
             VStack(spacing: tuning.values.cardGap) {
-                header(now: now)
+                header(now: now, fragments: fragments)
                     // Header sits 11pt above the first card (vs the 20pt tile gap) — the
                     // title belongs to the content below it more than cards belong to
                     // each other.
@@ -398,8 +443,8 @@ struct PopoverView: View {
             // mockup (Jul 2026); roomier than the original concentric 12pt scheme.
             .padding(tuning.values.shellMargin)
             // KTD4 / KTD5: pinned from the stored plan, never animated (R7).
-            .frame(width: shellWidth(columns: columnPlan.columnCount))
-            .onChange(of: columnSlots, initial: true) { columns.update(slots: columnSlots) }
+            .frame(width: shellWidth(columns: cardEditor.keepsWidth ? 2 : columnPlan.columnCount))
+            .onChange(of: columnSlots, initial: true) { columns.update(slots: columnSlots, arranged: arranged != nil) }
             // KTD2: a layout change replans from the new layout's heights. It is made in
             // Settings, so the popover is closed and nothing animates (KTD5).
             .onChange(of: store.accountLayout, initial: true) { columns.setLayout(store.accountLayout) }
@@ -408,34 +453,9 @@ struct PopoverView: View {
                 columns.setAllowsHorizontalExpansion(store.expandAccountsHorizontally)
             }
             // U1 spike: `MenuBarExtra` grows its window with the content but never shrinks it.
-            .onChange(of: columnPlan.columnCount) { fitPopoverWindow(columns: columnPlan.columnCount) }
-            // U1 spike: the popover's view state outlives a close, and a width chosen on open
-            // shows the old one for a pass. So the next open's plan is made here, from the
-            // heights just drawn, and the hidden window takes its width before it reappears.
-            .onDisappear {
-                columns.popoverDidClose()
-                if let popoverWindow { planVerticalCardsHeight(under: popoverWindow) }
-                fitPopoverWindow(columns: columns.drawnPlan(for: columnSlots, format: store.meterStyle.format).columnCount)
+            .onChange(of: columnPlan.columnCount) {
+                if !cardEditor.keepsWidth { fitPopoverWindow(columns: columnPlan.columnCount) }
             }
-            // SQ1 / GF1: each open refits the reused window to the last ideal height.
-            .onAppear { if fitsMenuBarWindowHeight { heightFitter.scheduleFit() } }
-            // One clean system surface: Liquid Glass on Tahoe, native material on Sequoia.
-            // Both paths own their full background so no redundant material muddies the host.
-            .modifier(PopoverSurfaceModifier(
-                cornerRadius: tuning.values.shellCornerRadius,
-                settings: surface,
-                forceSolid: forceSolidSurface
-            ))
-            // Capture the popover's hosting window so opening Settings can dismiss it.
-            .background(WindowAccessor(surface: surface, cornerRadius: tuning.values.shellCornerRadius) {
-                configurePopoverWindow($0, from: $1)
-            })
-            // G1A: the popover is the only surface with a title-ink choice, so this is the
-            // one place it enters the view tree (the Settings specimen sets its own).
-            .environment(\.accountTitleInk, store.accountTitleInk)
-            .environment(\.headroomTuning, tuning.values)
-            // D7/AE7 (OpenCode plan): the built-in OpenCode sign-in warning.
-            .builtInSignInConfirmation()
         }
     }
 
@@ -660,7 +680,7 @@ struct PopoverView: View {
     /// the setup stage a provider card is showing below it (PA10 —
     /// `PopoverHeaderStatusText`). The gear's visible glyph stays small but its hit area is
     /// padded out to the 40×40 floor.
-    private func header(now: Date) -> some View {
+    private func header(now: Date, fragments: [PopoverCardFragment]) -> some View {
         let statusBaselineOffset = Self.baselineOffsetMatchingTitle(for: Self.statusFont)
         let gearBaselineOffset = Self.inkCenterAboveBaseline(Self.titleFont)
         // All three elements align on one *cap-centre* axis (measured against real
@@ -678,22 +698,13 @@ struct PopoverView: View {
                 .anchorPreference(key: PopoverHeaderTitleAnchorKey.self, value: .bounds) { $0 }
             Spacer(minLength: 8)
             headerStatusSlot(now: now, baselineOffset: statusBaselineOffset)
-            // Native glass control. Its circular boundary sits flush at the content margin —
-            // matching "Usage" on the left edge — which fixes the old alignment (a bare glyph
-            // whose hit-area padding floated it ~9pt inside the edge).
-            Button(action: openSettingsDismissingPopover) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    // 32pt glyph frame so the glass control reaches the ~40pt hit floor
-                    // while the visible gearshape stays small.
-                    .frame(width: 32, height: 32)
+            headerButton("pencil", baselineOffset: gearBaselineOffset) {
+                cardEditor.begin(fragments: fragments, in: store)
             }
-            // PA11b: the gear stays bare. Text-labelled buttons all took a resting container
-            // in this pass, but a borderless glyph in a title bar is the macOS HIG's own
-            // toolbar convention — the hover pill, the pointer cursor and the press state
-            // are the affordance, exactly as they are for `+`, `…`, copy, trash and reset.
-            .buttonStyle(HoverButtonStyle(horizontalPadding: 0, verticalPadding: 0))
+            .disabled(fragments.isEmpty)
+            .help("Edit Card Layout")
+            .accessibilityLabel("Edit Card Layout")
+            headerButton("gearshape", baselineOffset: gearBaselineOffset, action: openSettingsDismissingPopover)
             // R2M8: ⌘, is universal on macOS, and Settings is a `Window(id:)` rather than a
             // `Settings` scene, so the system gives the app nothing for free. Bound to the
             // gear itself so the shortcut and the click run one action. Emil's rule that a
@@ -703,9 +714,6 @@ struct PopoverView: View {
             // CA-F1 (UX-05): the bare gear's shortcut, said where the pointer rests.
             .help(PopoverShortcutHelp.settings)
             .accessibilityLabel("Settings")
-            .alignmentGuide(.firstTextBaseline) { d in
-                d[VerticalAlignment.center] + gearBaselineOffset
-            }
         }
         // R2M12: the elapsed wait is read in seconds, and the popover's own `TimelineView`
         // only ticks per minute. This runs *only* while a handoff clock is on screen and is
@@ -717,6 +725,18 @@ struct PopoverView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    private func headerButton(_ symbol: String, baselineOffset: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.secondary)
+                // Both controls keep the gear's original hit area and cap-centre alignment.
+                .frame(width: 32, height: 32)
+        }
+        .buttonStyle(HoverButtonStyle(horizontalPadding: 0, verticalPadding: 0))
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + baselineOffset }
     }
 
     /// The header now speaks only when a setup card needs the user; the freshness stamp lives
