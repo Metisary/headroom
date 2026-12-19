@@ -114,7 +114,10 @@ public enum MicroRowLayout: Equatable, Sendable {
     public static let gaugeWidth: CGFloat = 68
     public static let gap: CGFloat = 10
     public static let percentWidth: CGFloat = 46
-    public static let valueWidth = gaugeWidth + gap + percentWidth
+
+    public static func valueWidth(for shape: GaugeShape) -> CGFloat {
+        (shape == .tube ? CGFloat(MeterGeometry.microTubeWidth) : gaugeWidth) + gap + percentWidth
+    }
 }
 
 /// One usage row in either the full two-line frame or the compact micro frame.
@@ -650,7 +653,9 @@ public struct UsageBarView: View {
     }
 
     private var standardMicroRow: some View {
-        let line = Countdown.standardMeterResetLine(for: window, now: now)
+        // A dimmed row's account already says when it was read.
+        let line = dimmed ? window.resetSchedule.meterResetLine(now: now)
+            : Countdown.standardMeterResetLine(for: window, now: now)
         return HStack(spacing: MicroRowLayout.gap) {
             if case .account = microLayout {
                 resetLabel(line, fixedSize: true, short: dimmed || window.resetSchedule.deadline == nil)

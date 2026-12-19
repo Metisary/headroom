@@ -9,6 +9,21 @@ public struct StandardCardRecipe: Equatable, Sendable {
         public var percentage: Int?
         public var severity: UsageSeverity?
         public var isDimmed = false
+
+        public func spoken(_ mode: UsagePercentageMode) -> String {
+            let figure = percentage.map { "\($0)% \(mode.term)" }
+            return [title, secondary, figure, figure != nil && isDimmed ? "not live" : nil]
+                .compactMap { $0 }.joined(separator: ", ")
+        }
+    }
+
+    /// A one-line row has room for one identifier, so an email replaces a name nobody chose.
+    /// A name the user typed stays, with the email after it.
+    public static func singleLineName(
+        for account: ProviderAccount, title: String, email: String?, showsEmail: Bool
+    ) -> (title: String, secondary: String?) {
+        guard showsEmail, let email = AccountEmail.normalized(email) else { return (title, nil) }
+        return ProviderAccount.isDefaultLabel(account.label) ? (email, nil) : (title, email)
     }
 
     public static let spendTitle = "API spend"

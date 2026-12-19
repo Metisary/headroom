@@ -61,6 +61,7 @@ final class PopoverPlanModel {
     @ObservationIgnored private var hasSeeded = false
     /// The meter format the heights were drawn in, so they are saved under the right key.
     @ObservationIgnored private var format: GaugeFormat = MeterStyle.default.format
+    @ObservationIgnored private var plannedFormat: GaugeFormat?
 
     init(
         cap: Double,
@@ -173,6 +174,17 @@ final class PopoverPlanModel {
         guard newLayout != layout else { return }
         let isFirst = layout == nil
         layout = newLayout
+        guard !isFirst else { return }
+        generation += 1
+    }
+
+    /// P3: Micro and Full draw different heights and gaps in Standard, as two layouts do.
+    /// `format` follows every draw, so it can't tell a change from the first one.
+    func setFormat(_ newFormat: GaugeFormat) {
+        guard newFormat != plannedFormat else { return }
+        let isFirst = plannedFormat == nil
+        plannedFormat = newFormat
+        format = newFormat
         guard !isFirst else { return }
         generation += 1
     }

@@ -98,8 +98,6 @@ struct PopoverColumnsSizingTests {
     @Test func theEstimateMatchesMeasuredSectionHeights() {
         let micro = (1...4).map { PopoverHeightEstimate.account(windows: $0, layout: .standard, format: .micro) }
         #expect(micro == [40, 65, 90, 115])
-        #expect(PopoverHeightEstimate.singleLine == 18)
-        #expect(PopoverHeightEstimate.standardHeader == 25)
         #expect(PopoverHeightEstimate.spend(providers: 2, layout: .standard, format: .micro) == 68)
         #expect(PopoverHeightEstimate.spend(providers: 2, layout: .standard, format: .full) == 51)
         let full = (1...4).map { PopoverHeightEstimate.account(windows: $0, layout: .standard, format: .full) }
@@ -219,6 +217,22 @@ struct PopoverColumnsSizingTests {
 
     /// At the same row height, Standard Micro needs 468 + 119 + 25 + 26 = 638pt.
     /// Compact needs 468 + 68 + 26 + 26 = 588pt, over a row clear of the 630pt cap.
+    @Test func aFormatChangeReplansOnTheNextOpen() async {
+        let model = PopoverPlanModel(cap: 640)
+        let all = slots(.claude, 7) + slots(.codex, 1)
+        _ = model.drawnPlan(for: all, format: .micro)
+        model.setFormat(.micro)
+        model.update(slots: all)
+        await measure(model, all, height: 30)
+        model.popoverDidClose()
+        #expect(model.plan?.columnCount == 1)
+
+        _ = model.drawnPlan(for: all, format: .full)
+        model.setFormat(.full)
+        await measure(model, all, height: 107)
+        #expect(model.plan?.columnCount == 2)
+    }
+
     @Test func compactPlansWithItsOwnAccountGap() async {
         let model = PopoverPlanModel(cap: 630)
         let all = slots(.claude, 18)

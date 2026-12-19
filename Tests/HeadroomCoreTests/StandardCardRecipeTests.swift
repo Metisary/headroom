@@ -84,6 +84,43 @@ struct StandardCardRecipeTests {
         }
     }
 
+    @Test func theFigureSaysHowManyAccountsItCountsAndWhenItIsOld() {
+        let third = ProviderAccount(id: AccountID("third"), providerID: .codex, label: "Third")
+        let pending = UsageSnapshot.pending(for: .codex)
+        let some = recipe([(main, reading([limit(20)])), (work, reading([limit(40)])), (third, pending)]).heading
+        #expect(some.secondary == "3 accounts, average of 2")
+        #expect(some.percentage == 30)
+        #expect(!some.isDimmed)
+        #expect(some.spoken(.remaining) == "Codex, 3 accounts, average of 2, 30% left")
+        let old = reading([limit(20)], freshness: .stale(.transient("offline")))
+        let stale = recipe([(main, old), (work, old)]).heading
+        #expect(stale.percentage == 20)
+        #expect(stale.isDimmed)
+        #expect(stale.spoken(.remaining) == "Codex, 2 accounts, average, 20% left, not live")
+        #expect(recipe([(main, pending), (work, pending)]).heading.spoken(.remaining) == "Codex, 2 accounts")
+    }
+
+    @Test func monthsOfDifferentLengthsAreStillTheSameLimit() {
+        func period(_ label: String, _ days: Double) -> UsageSnapshot {
+            reading([limit(kind: .billingPeriod(label: label, duration: days * 86400))])
+        }
+        #expect(recipe([(main, period("Monthly", 30)), (work, period("Monthly", 31))]).collapsed == [main.key, work.key])
+        #expect(recipe([(main, period("Monthly", 30)), (work, period("Included", 30))]).collapsed.isEmpty)
+    }
+
+    @Test func aOneLineRowShowsTheEmailWhenTheNameDoesNotTellAccountsApart() {
+        let numbered = ProviderAccount(id: AccountID("2"), providerID: .codex, label: "Account 2")
+        func name(_ account: ProviderAccount, email: String? = "me@example.org", shows: Bool = true) -> [String?] {
+            let name = StandardCardRecipe.singleLineName(for: account, title: account.label, email: email, showsEmail: shows)
+            return [name.title, name.secondary]
+        }
+        #expect(name(main) == ["me@example.org", nil])
+        #expect(name(numbered) == ["me@example.org", nil])
+        #expect(name(work) == ["Work", "me@example.org"])
+        #expect(name(work, shows: false) == ["Work", nil])
+        #expect(name(numbered, email: nil) == ["Account 2", nil])
+    }
+
     @Test func rememberedMeterExpandsAfterItsResetAndNeverContributes() {
         let display = DisplayAccountsProjection(providerID: .codex, rows: [
             DisplayAccount(account: main, kind: .engine), DisplayAccount(account: work, kind: .remembered)

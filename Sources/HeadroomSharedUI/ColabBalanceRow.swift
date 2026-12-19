@@ -26,20 +26,22 @@ public struct ColabBalanceRow: View {
     public var dimsLabels: Bool = false
     /// KTD3: the phone's one type unit; the Mac passes 1.
     public var scale: CGFloat = 1
-    public let alignsToCardEdge: Bool
+    /// P3: the meters' shape when the row shares their columns up to the card's edge.
+    public let cardEdgeShape: GaugeShape?
+    private var alignsToCardEdge: Bool { cardEdgeShape != nil }
 
     public init(
         recipe: ColabBalanceRecipe,
         dimmed: Bool = false,
         dimsLabels: Bool = false,
         scale: CGFloat = 1,
-        alignsToCardEdge: Bool = false
+        cardEdgeShape: GaugeShape? = nil
     ) {
         self.recipe = recipe
         self.dimmed = dimmed
         self.dimsLabels = dimsLabels
         self.scale = scale
-        self.alignsToCardEdge = alignsToCardEdge
+        self.cardEdgeShape = cardEdgeShape
     }
 
     @Environment(\.colorScheme) private var scheme
@@ -85,7 +87,7 @@ public struct ColabBalanceRow: View {
                 }
             }
             .fixedSize()
-            .frame(minWidth: alignsToCardEdge ? MicroRowLayout.valueWidth : nil, alignment: .trailing)
+            .frame(minWidth: cardEdgeShape.map(MicroRowLayout.valueWidth(for:)), alignment: .trailing)
         }
         // R4: the refill and carry-over, plus Colab's running report while live. Without
         // either the line keeps #286's explanation of why it has no meter.

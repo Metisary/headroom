@@ -325,6 +325,9 @@ enum SetupCardMetrics {
 
     /// Where a setup card's title text starts: its 20pt mark plus the 6pt gap.
     static let titleTextInset: CGFloat = 26
+
+    /// P3: the title under a Standard Micro identity row, at the meter labels' size.
+    static let nestedTitleSize: CGFloat = 13
 }
 
 /// CA-P3 (UX-03): a setup card's "Last read 3 hr ago" chip, on the title line beside the

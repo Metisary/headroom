@@ -260,17 +260,19 @@ struct UsageLimitSentenceView: View {
 struct StandardProviderHeading: View {
     let providerID: ProviderID?
     let heading: StandardCardRecipe.Heading
+    var percentageMode: UsagePercentageMode = .remaining
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.headroomTuning) private var tuning
 
     var body: some View {
         HStack(spacing: IdentityRowMetrics.spacing) {
             if let providerID {
                 ProviderLogoView(providerID: providerID, size: IdentityRowMetrics.markSlotWidth)
+                title.accountTitleInk(for: providerID)
+            } else {
+                title
             }
-            Text(heading.title)
-                .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold))
-                .fixedSize()
             if let secondary = heading.secondary {
                 Text(secondary)
                     .font(.callout)
@@ -278,11 +280,10 @@ struct StandardProviderHeading: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let percentage = heading.percentage, let severity = heading.severity {
+            if let percentage = heading.percentage {
                 Text("\(percentage)%")
                     .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(heading.isDimmed ? ProviderStyle.secondaryText(scheme: scheme)
-                        : ProviderStyle.severityColor(for: severity, scheme: scheme))
+                    .foregroundStyle(percentageInk)
                     .fixedSize()
                     .contentTransition(HeadroomMotion.numericText(value: Double(percentage), reduceMotion: reduceMotion))
                     .animation(HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
@@ -290,8 +291,23 @@ struct StandardProviderHeading: View {
             }
         }
         .frame(height: PopoverHeightEstimate.standardHeader, alignment: .top)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(heading.spoken(percentageMode))
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private var title: some View {
+        Text(heading.title)
+            .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold))
+            .kerning(tuning.titleKerning)
+            .fixedSize()
+    }
+
+    /// The meter numerals' rule: only a live critical figure takes a colour.
+    private var percentageInk: AnyShapeStyle {
+        if heading.isDimmed { return AnyShapeStyle(.secondary) }
+        return heading.severity == .critical
+            ? AnyShapeStyle(ProviderStyle.criticalText(scheme: scheme)) : AnyShapeStyle(.primary)
     }
 }
 
@@ -445,41 +461,60 @@ struct AccountSectionView: View {
         }
     }
 
-    private func singleLineName(plan: String?) -> some View {
-        Text(identityTitle)
-            .font(.system(size: tuning.labelSize, weight: .medium))
-            .accountTitleInk(for: account.providerID)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .help([identityTitle, identityEmail, plan, isMenuBarAccount ? IdentityRowText.mainAccountHelp : nil]
-                .compactMap { $0 }.joined(separator: "\n"))
+    private var singleLineName: some View {
+        let name = StandardCardRecipe.singleLineName(
+            for: account, title: identityTitle, email: identityEmail, showsEmail: showsPersistentEmail)
+        return HStack(spacing: IdentityRowMetrics.spacing) {
+            Text(name.title)
+                .font(.system(size: tuning.labelSize, weight: .medium))
+                .accountTitleInk(for: account.providerID)
+                .layoutPriority(1)
+            if let secondary = name.secondary {
+                Text(secondary)
+                    .font(.system(size: tuning.resetSize))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .truncationMode(.middle)
     }
 
     private func singleLine(_ window: UsageWindow, kind: AccountRowKindPresentation) -> some View {
-        let age = entry.lastReadAt ?? snapshot.capturedAt
         let dimmed = kind.dimsWholeRow || kind.isStale
+        let age = entry.lastReadAt ?? snapshot.capturedAt
+        let readLabel = kind.lastReadLabel ?? Countdown.staleReadLabel(capturedAt: age, now: now)
         let plan = PlanLabelPresentation.displayName(snapshot.planLabel, provider: account.providerID)
         return HStack(spacing: IdentityRowMetrics.spacing) {
             // Two logins often differ only in their email, so the plan gives way before the name does.
             ViewThatFits(in: .horizontal) {
                 if let plan {
                     HStack(spacing: IdentityRowMetrics.spacing) {
-                        singleLineName(plan: plan)
+                        singleLineName
                         PlanCapsule(planDisplayName: plan, bankedResets: nil, isCritical: false, isRevealing: false)
                     }
                 }
-                singleLineName(plan: plan)
+                singleLineName
             }
             .layoutPriority(1)
+            .help([identityTitle, identityEmail, plan, isMenuBarAccount ? IdentityRowText.mainAccountHelp : nil]
+                .compactMap { $0 }.joined(separator: "\n"))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(IdentityRowText.accessibilityParts(
+                title: identityTitle, planDisplayName: plan, isMenuBarAccount: isMenuBarAccount,
+                isStale: kind.isStale, email: identityEmail, showsConnectedChip: false, bankedPhrase: nil,
+                lastReadLabel: kind.lastReadLabel, staleLabel: readLabel
+            ))
             if showsMenuBarSourceGlyph {
                 MenuBarSourceGlyph()
+                    .accessibilityHidden(true)
             }
             if dimmed {
                 Text(Countdown.compactReadAge(capturedAt: age, now: now) ?? Countdown.notRefreshedLabel)
                     .font(.system(size: tuning.resetSize))
                     .fixedSize()
                     .foregroundStyle(.secondary)
-                    .help(kind.lastReadLabel ?? Countdown.staleReadLabel(capturedAt: age, now: now))
+                    .help(readLabel)
+                    .accessibilityHidden(true)
             }
             AccountActionPill(readLoading: readLoading)
             Spacer(minLength: 0)

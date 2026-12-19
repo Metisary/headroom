@@ -403,6 +403,7 @@ struct PopoverView: View {
             // KTD2: a layout change replans from the new layout's heights. It is made in
             // Settings, so the popover is closed and nothing animates (KTD5).
             .onChange(of: store.accountLayout, initial: true) { columns.setLayout(store.accountLayout) }
+            .onChange(of: store.meterStyle.format, initial: true) { columns.setFormat(store.meterStyle.format) }
             .onChange(of: store.expandAccountsHorizontally, initial: true) {
                 columns.setAllowsHorizontalExpansion(store.expandAccountsHorizontally)
             }

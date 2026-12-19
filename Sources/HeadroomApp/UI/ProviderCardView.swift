@@ -368,7 +368,8 @@ struct ProviderCardView: View {
             if isMultiAccount, let standardRecipe {
                 VStack(alignment: .leading, spacing: 0) {
                     StandardProviderHeading(providerID: providerID,
-                        heading: standardRecipe.headingForFragment(first: isFirstFragment))
+                        heading: standardRecipe.headingForFragment(first: isFirstFragment),
+                        percentageMode: percentageMode)
                     if let presentation {
                         capabilityBody(presentation)
                     } else {
@@ -719,7 +720,8 @@ struct ProviderCardView: View {
     /// name; the numerals keep the meter column's trailing edge.
     private var retainedSetupBars: some View {
         bars(for: snapshot, dimmed: true)
-            .padding(.leading, SetupCardMetrics.titleTextInset - tuning.meterContentInset)
+            // Standard Micro puts the mark on the identity row above, so these keep the meters' own inset.
+            .padding(.leading, standardMicro ? 0 : SetupCardMetrics.titleTextInset - tuning.meterContentInset)
     }
 
     /// CA-P3 (UX-03): a reconnect card's retained reading and its age, under the title.
@@ -2098,7 +2100,7 @@ struct GuidedSetupTitle<Content: View>: View {
             }
             content
         }
-        .font(.system(size: standardMicro ? 13 : 15, weight: .semibold))
+        .font(.system(size: standardMicro ? SetupCardMetrics.nestedTitleSize : IdentityRowMetrics.titleSize, weight: .semibold))
     }
 }
 
@@ -2433,7 +2435,8 @@ struct UsageBarsStack: View {
                     .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
                 }
                 if let colab {
-                    ColabBalanceRow(recipe: colab, dimmed: dimmed, dimsLabels: dimsLabels, alignsToCardEdge: standardMicro)
+                    ColabBalanceRow(recipe: colab, dimmed: dimmed, dimsLabels: dimsLabels,
+                                    cardEdgeShape: standardMicro ? meterStyle.shape : nil)
                         .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
                 }
             }
