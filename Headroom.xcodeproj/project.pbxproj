@@ -230,6 +230,7 @@
 		46C9C3ADD4E42ADF810AA836 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E052D0EBE1013A87240C92E /* Account.swift */; };
 		473DF8BDEEA5301DE5FF5852 /* MeterGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FA110A99259E1A7135EC69 /* MeterGauge.swift */; };
 		47916132A5ECC372C5372997 /* HalftoneGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F385F42931DC3265D13EE4 /* HalftoneGeometry.swift */; };
+		47ACACA2A271147A74F7DB4B /* MacDefaultsMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27716314ECB93E263DF29281 /* MacDefaultsMigration.swift */; };
 		47C132C34D579CB86A265270 /* ResetClockFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E017709D234A921E25999F2 /* ResetClockFormatter.swift */; };
 		481714B1C725DF3E2B5EB5FE /* PopoverColumnsSizingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C92D56436BD44ECDEAB64B6 /* PopoverColumnsSizingTests.swift */; };
 		49C9E5BA318F99872BAB6354 /* HeadroomWidgetLockScreenInline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A2F9F06B26CB4E5FF4A110 /* HeadroomWidgetLockScreenInline.swift */; };
@@ -897,6 +898,7 @@
 		265FCC23D4CA4CC9A1A3E2C5 /* DirectSyncEndpointResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectSyncEndpointResolver.swift; sourceTree = "<group>"; };
 		2672C9213F046079E9B235EF /* WidgetLoadingRecipes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLoadingRecipes.swift; sourceTree = "<group>"; };
 		2741A92799D95F6286BABBBA /* libHeadroomCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libHeadroomCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		27716314ECB93E263DF29281 /* MacDefaultsMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDefaultsMigration.swift; sourceTree = "<group>"; };
 		27AFEEF6F9BA247936BEFEEA /* IdentityCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityCapsule.swift; sourceTree = "<group>"; };
 		286C18406A7E80D0E42D1592 /* iCloudSnapshotSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iCloudSnapshotSync.swift; sourceTree = "<group>"; };
 		2879A26CCF826BBDC999C2E8 /* SharedAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppState.swift; sourceTree = "<group>"; };
@@ -1419,6 +1421,7 @@
 				381C82C35348DD29DDE38F29 /* DisplayAccounts.swift */,
 				4279FDBBC98A13A512EA0332 /* FeedbackDiagnosticsCollector.swift */,
 				77C0D46544DF7793280C86B5 /* LaneSchedule.swift */,
+				27716314ECB93E263DF29281 /* MacDefaultsMigration.swift */,
 				432AF864130D5870A2FC78CF /* PollingEngine.swift */,
 				8FA05BB24C7196823D3119BA /* ReprintRecipe.swift */,
 				7F2F9184D275740BACC82442 /* SetupMotion.swift */,
@@ -2426,6 +2429,7 @@
 				D19E337A8C41FAA15A37B995 /* LockScreenWidgetChoices.swift in Sources */,
 				6E05C2DFDA35665473ADFA79 /* LockScreenWidgetRecipe.swift in Sources */,
 				38BB618899ED67889B6C4628 /* LockScreenWidgetTokens.swift in Sources */,
+				47ACACA2A271147A74F7DB4B /* MacDefaultsMigration.swift in Sources */,
 				4A24CB563FBA33154A7C025E /* MenuBarLabelGeometry.swift in Sources */,
 				665DCA78AFDF861D24572C15 /* MenuBarPalette.swift in Sources */,
 				27CDCE72E58279D40ED689EE /* MeterStyle.swift in Sources */,
