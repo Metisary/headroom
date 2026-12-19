@@ -67,9 +67,25 @@ xcodebuild -project Headroom.xcodeproj -scheme HeadroomIOS \
 The project is generated from `project.yml`. After editing it, run `xcodegen generate` and commit
 both files.
 
-Building a signed `Headroom.app` (`./Scripts/build-app.sh`) and anything involving iCloud sync, App
-Groups or notifications needs your own Apple team and bundle IDs. Change them locally, and leave
-`project.yml`'s team and `com.kylezantos.*` identifiers out of your pull request.
+### Build with your own Apple team
+
+1. Run `cp Config/Local.xcconfig.example Config/Local.xcconfig`. Edit the ignored copy to set
+   your team and Mac bundle ID. See [Headroom.xcconfig](Config/Headroom.xcconfig) for the derived
+   IDs. Override any of them in your copy. Keep one `HEADROOM_KVS_NAME` for all four targets.
+2. Configure App Groups and iCloud key-value storage for both apps and both widgets on your team.
+   Each app shares its group with its widget. If macOS needs a team-prefixed group, set
+   `HEADROOM_MAC_APP_GROUP` separately. The iOS group must start with `group.`.
+3. Run `xcodegen generate`. Build the `HeadroomIOS` scheme for your device in Xcode.
+4. For a Mac build with iCloud, set `HEADROOM_CODESIGN_IDENTITY` to your signing identity,
+   `HEADROOM_PROVISIONING_PROFILE` to the Mac app profile path and
+   `HEADROOM_WIDGET_PROVISIONING_PROFILE` to the separate Mac widget profile path.
+   Run `HEADROOM_ENABLE_ICLOUD_ENTITLEMENT=1 ./Scripts/build-app.sh`. Without this flag the
+   script omits iCloud entitlements.
+
+Before switching, disable the old Mac login item, quit the old app and replace it. Different IDs
+can run together and share the same Headroom support folder. The first regular launch copies
+settings into an empty domain, excluding Sparkle settings. Remove the old iPhone app before
+installing yours because both handle `headroom://` links.
 
 ## How the code works
 
