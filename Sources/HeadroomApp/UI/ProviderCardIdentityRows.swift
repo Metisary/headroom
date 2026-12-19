@@ -264,15 +264,18 @@ struct StandardProviderHeading: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.headroomTuning) private var tuning
+    @Environment(\.accountTitleInk) private var accountInk
 
     var body: some View {
         HStack(spacing: IdentityRowMetrics.spacing) {
             if let providerID {
                 ProviderLogoView(providerID: providerID, size: IdentityRowMetrics.markSlotWidth)
-                title.accountTitleInk(for: providerID)
-            } else {
-                title
             }
+            Text(heading.title)
+                .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold))
+                .kerning(tuning.titleKerning)
+                .foregroundStyle(titleInk)
+                .fixedSize()
             if let secondary = heading.secondary {
                 Text(secondary)
                     .font(.callout)
@@ -296,11 +299,10 @@ struct StandardProviderHeading: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private var title: some View {
-        Text(heading.title)
-            .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold))
-            .kerning(tuning.titleKerning)
-            .fixedSize()
+    /// The lone account's card title uses the same rule (`IdentityRow.titleText`).
+    private var titleInk: Color {
+        guard let providerID, accountInk == .brand else { return .primary }
+        return ProviderStyle.accountTitleInk(for: providerID, ink: .brand, scheme: scheme)
     }
 
     /// The meter numerals' rule: only a live critical figure takes a colour.
