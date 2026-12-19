@@ -105,7 +105,7 @@ public struct StandardCardRecipe: Equatable, Sendable {
                   UsageLimitSentence(snapshot: reading, now: now) == nil,
                   !requiresSection(row.account) else { return nil }
             if case .stale(.providerSetup) = reading.freshness { return nil }
-            if row.isRemembered, let deadline = window.resetSchedule.deadline, deadline <= now { return nil }
+            if row.isRemembered, let deadline = window.resetSchedule.deadline, !(deadline > now) { return nil }
             return row.key
         })
     }
