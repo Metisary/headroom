@@ -1150,6 +1150,7 @@
 		C1FC0E3E9764A533E901B985 /* StandardCardRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardCardRecipe.swift; sourceTree = "<group>"; };
 		C21C54F0CE85AEC7C48005B1 /* vessel-app-icon.svg */ = {isa = PBXFileReference; path = "vessel-app-icon.svg"; sourceTree = "<group>"; };
 		C264BB97758E6C201EA36563 /* CopilotConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopilotConnection.swift; sourceTree = "<group>"; };
+		C3C6B0A1143E70F34514F869 /* Headroom.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Headroom.xcconfig; sourceTree = "<group>"; };
 		C40B2D2A8F7E2BCA4823C279 /* SetupSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupSessionCoordinator.swift; sourceTree = "<group>"; };
 		C480BDF363144C652E09039D /* WidgetFreshnessTreatment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetFreshnessTreatment.swift; sourceTree = "<group>"; };
 		C6EAF7AD1814FA8C7568EEBA /* BenchCounters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchCounters.swift; sourceTree = "<group>"; };
@@ -1494,9 +1495,18 @@
 			path = Debug;
 			sourceTree = "<group>";
 		};
+		5F4F82E0CEA8CA5838909033 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				C3C6B0A1143E70F34514F869 /* Headroom.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		62D65A057EA50D3E86A7F9F4 = {
 			isa = PBXGroup;
 			children = (
+				5F4F82E0CEA8CA5838909033 /* Config */,
 				88298CCE99522534826F865E /* Sources */,
 				99FB2E0AB55FDCFDBEA658D6 /* Tests */,
 				47EFDE15FFD9EC8EEFBF15DF /* Frameworks */,
@@ -3076,7 +3086,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_WIDGET_BUNDLE_ID)";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -3091,7 +3101,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_BUNDLE_ID).uitests";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = HeadroomIOS;
@@ -3107,7 +3117,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.core;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID).core";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 			};
@@ -3127,7 +3137,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.8.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -3145,11 +3155,11 @@
 					"\".xcode-derived/SourcePackages/artifacts/sparkle/Sparkle\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Headroom-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Headroom;
 				INFOPLIST_KEY_CFBundleName = Headroom;
 				INFOPLIST_KEY_CFBundleShortVersionString = 1.8.4;
 				INFOPLIST_KEY_CFBundleVersion = 51;
-				INFOPLIST_KEY_HeadroomAppGroupIdentifier = "$(HEADROOM_APP_GROUP_IDENTIFIER)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSMinimumSystemVersion = "$(MACOSX_DEPLOYMENT_TARGET)";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -3166,13 +3176,14 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID)";
 				SDKROOT = macosx;
 			};
 			name = Debug;
 		};
 		6F8182B0FA7E1163F14CC5E4 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C3C6B0A1143E70F34514F869 /* Headroom.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -3208,7 +3219,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 8D42S4MS38;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -3220,7 +3230,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADROOM_APP_GROUP_IDENTIFIER = group.com.kylezantos.headroom;
 				HEADROOM_SPARKLE_FEED_URL = "";
 				HEADROOM_SPARKLE_PUBLIC_ED_KEY = "VkSwNYbBn5WJUbqYFyhewIFZt4DIfCwiWmTNiGGDorM=";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -3247,11 +3256,11 @@
 					"\".xcode-derived/SourcePackages/artifacts/sparkle/Sparkle\"",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Headroom-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Headroom;
 				INFOPLIST_KEY_CFBundleName = Headroom;
 				INFOPLIST_KEY_CFBundleShortVersionString = 1.8.4;
 				INFOPLIST_KEY_CFBundleVersion = 51;
-				INFOPLIST_KEY_HeadroomAppGroupIdentifier = "$(HEADROOM_APP_GROUP_IDENTIFIER)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSMinimumSystemVersion = "$(MACOSX_DEPLOYMENT_TARGET)";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -3268,7 +3277,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID)";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -3284,7 +3293,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kylezantos.headroom.app-tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID).app-tests";
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Headroom.app/Contents/MacOS/Headroom";
 			};
@@ -3299,7 +3308,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.core;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID).core";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 			};
@@ -3319,7 +3328,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.8.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -3339,7 +3348,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.8.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_WIDGET_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -3356,7 +3365,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kylezantos.headroom.app-tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_BUNDLE_ID).app-tests";
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Headroom.app/Contents/MacOS/Headroom";
 			};
@@ -3372,7 +3381,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_BUNDLE_ID).uitests";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = HeadroomIOS;
@@ -3381,6 +3390,7 @@
 		};
 		C67A61C4264023A03B96474D /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C3C6B0A1143E70F34514F869 /* Headroom.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -3416,7 +3426,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 8D42S4MS38;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -3434,7 +3443,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADROOM_APP_GROUP_IDENTIFIER = group.com.kylezantos.headroom;
 				HEADROOM_SPARKLE_FEED_URL = "";
 				HEADROOM_SPARKLE_PUBLIC_ED_KEY = "VkSwNYbBn5WJUbqYFyhewIFZt4DIfCwiWmTNiGGDorM=";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -3465,7 +3473,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_MAC_WIDGET_BUNDLE_ID)";
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -3484,7 +3492,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.8.5;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kylezantos.headroom.ios.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HEADROOM_IOS_WIDGET_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

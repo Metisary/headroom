@@ -1,19 +1,19 @@
 name: Headroom
 options:
-  bundleIdPrefix: com.kylezantos
   deploymentTarget:
     macOS: "15.0"
     iOS: "26.0"
   createIntermediateGroups: true
+configFiles:
+  Debug: Config/Headroom.xcconfig
+  Release: Config/Headroom.xcconfig
 settings:
   base:
-    DEVELOPMENT_TEAM: 8D42S4MS38
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: Apple Development
     ENABLE_USER_SCRIPT_SANDBOXING: NO
-    HEADROOM_APP_GROUP_IDENTIFIER: group.com.kylezantos.headroom
     HEADROOM_SPARKLE_FEED_URL: ""
     HEADROOM_SPARKLE_PUBLIC_ED_KEY: VkSwNYbBn5WJUbqYFyhewIFZt4DIfCwiWmTNiGGDorM=
 targets:
@@ -24,7 +24,7 @@ targets:
       - path: Sources/HeadroomCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.core
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_MAC_BUNDLE_ID).core"
         GENERATE_INFOPLIST_FILE: YES
   Headroom:
     type: application
@@ -46,7 +46,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_MAC_BUNDLE_ID)"
         MARKETING_VERSION: 1.8.5
         CURRENT_PROJECT_VERSION: 52
         GENERATE_INFOPLIST_FILE: YES
@@ -57,7 +57,7 @@ targets:
         INFOPLIST_KEY_CFBundleShortVersionString: 1.8.4
         INFOPLIST_KEY_CFBundleVersion: 51
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
-        INFOPLIST_KEY_HeadroomAppGroupIdentifier: "$(HEADROOM_APP_GROUP_IDENTIFIER)"
+        INFOPLIST_FILE: Config/Headroom-Info.plist
         INFOPLIST_KEY_LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Headroom shares usage readings directly with your paired iPhone over your local network when you opt in.
@@ -84,7 +84,7 @@ targets:
       - target: HeadroomCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_MAC_WIDGET_BUNDLE_ID)"
         MARKETING_VERSION: 1.8.5
         CURRENT_PROJECT_VERSION: 52
         GENERATE_INFOPLIST_FILE: NO
@@ -123,7 +123,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.ios
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_IOS_BUNDLE_ID)"
         MARKETING_VERSION: 1.8.5
         CURRENT_PROJECT_VERSION: 52
         GENERATE_INFOPLIST_FILE: NO
@@ -160,7 +160,7 @@ targets:
           - WidgetSnapshotProjector.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.ios.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_IOS_WIDGET_BUNDLE_ID)"
         MARKETING_VERSION: 1.8.5
         CURRENT_PROJECT_VERSION: 52
         GENERATE_INFOPLIST_FILE: NO
@@ -177,7 +177,7 @@ targets:
       - target: HeadroomIOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.ios.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_IOS_BUNDLE_ID).uitests"
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
   HeadroomAppTests:
@@ -189,7 +189,7 @@ targets:
       - target: Headroom
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kylezantos.headroom.app-tests
+        PRODUCT_BUNDLE_IDENTIFIER: "$(HEADROOM_MAC_BUNDLE_ID).app-tests"
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   Headroom:

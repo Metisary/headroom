@@ -26,7 +26,6 @@ public struct WidgetSnapshotCache: @unchecked Sendable { // UserDefaults is thre
 
     private static let key = "widgetSnapshotEnvelope"
     private static let fileName = "widget-snapshot.json"
-    private static let widgetBundleIdentifier = "com.kylezantos.headroom.widgets"
     private let defaults: UserDefaults?
     private let fileURL: URL?
     private let fallbackFileURLs: [URL]
@@ -44,27 +43,31 @@ public struct WidgetSnapshotCache: @unchecked Sendable { // UserDefaults is thre
             .containerURL(forSecurityApplicationGroupIdentifier: appGroupSuiteName)?
             .appendingPathComponent(Self.fileName)
         #if os(macOS)
-        let widgetContainerURL: URL? = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Containers", isDirectory: true)
-            .appendingPathComponent(Self.widgetBundleIdentifier, isDirectory: true)
-            .appendingPathComponent("Data", isDirectory: true)
-            .appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Application Support", isDirectory: true)
-            .appendingPathComponent(Self.fileName)
-        #else
-        let widgetContainerURL: URL? = nil
-        #endif
-        let sandboxApplicationSupportURL = Bundle.main.bundleIdentifier == Self.widgetBundleIdentifier
+        let widgetID = Bundle.main.object(forInfoDictionaryKey: "HeadroomWidgetBundleIdentifier") as? String
+        let widgetContainerURL = widgetID.map { id in
+            FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library", isDirectory: true)
+                .appendingPathComponent("Containers", isDirectory: true)
+                .appendingPathComponent(id, isDirectory: true)
+                .appendingPathComponent("Data", isDirectory: true)
+                .appendingPathComponent("Library", isDirectory: true)
+                .appendingPathComponent("Application Support", isDirectory: true)
+                .appendingPathComponent(Self.fileName)
+        }
+        let sandboxApplicationSupportURL = Bundle.main.bundleURL.pathExtension == "appex"
             ? FileManager.default
                 .urls(for: .applicationSupportDirectory, in: .userDomainMask)
                 .first?
                 .appendingPathComponent(Self.fileName)
             : nil
+        let fallbacks = unique([widgetContainerURL, sandboxApplicationSupportURL])
+        #else
+        let fallbacks: [URL] = []
+        #endif
         return WidgetSnapshotCache(
             defaults: nil,
             fileURL: fileURL,
-            fallbackFileURLs: unique([widgetContainerURL, sandboxApplicationSupportURL])
+            fallbackFileURLs: fallbacks
         )
     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>HeadroomAppGroupIdentifier</key>
+    <string>$(HEADROOM_APP_GROUP_IDENTIFIER)</string>
+    <key>HeadroomWidgetBundleIdentifier</key>
+    <string>$(HEADROOM_MAC_WIDGET_BUNDLE_ID)</string>
+</dict>
+</plist>

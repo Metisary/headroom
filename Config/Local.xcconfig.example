@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig. The widget IDs, iOS ID, groups and KVS name
+// follow the Mac ID unless you override them here.
+DEVELOPMENT_TEAM = 5CWRZD4EA7
+HEADROOM_MAC_BUNDLE_ID = com.metisary.headroom
+
+// Uncomment for a team-prefixed Mac App Group. iOS keeps group.<Mac ID>.
+// HEADROOM_MAC_APP_GROUP = $(DEVELOPMENT_TEAM).$(HEADROOM_MAC_BUNDLE_ID)
