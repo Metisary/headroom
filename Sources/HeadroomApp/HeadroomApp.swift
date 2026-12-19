@@ -146,6 +146,9 @@ enum Entry {
             ))
             exit(0)
         }
+        if Bundle.main.bundleURL.pathExtension == "app", !AppComposition.usesInertPhoneSync() {
+            MacDefaultsMigration.copyIfNeeded(to: Bundle.main.bundleIdentifier)
+        }
         HeadroomApp.main()
     }
 

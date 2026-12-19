@@ -495,7 +495,7 @@ xcodebuild -project Headroom.xcodeproj -scheme HeadroomIOS -destination 'platfor
 # Required pre-PR iOS build (app + extension), alongside swift build and swift test.
 ./Scripts/build-app.sh --deps-only && xcodebuild -project Headroom.xcodeproj -scheme HeadroomAppTests -destination 'platform=macOS' -derivedDataPath ./.xcode-derived test
 # --deps-only unpacks the Sparkle XCFramework the project references (package resolution alone doesn't); the pinned derived data avoids a cached "no XCFramework found" build description.
-# Without the maintainer's Apple team (contributors, CI), append CODE_SIGNING_ALLOWED=NO to both xcodebuild commands: the app tests and the iOS build pass unsigned. `.github/workflows/ci.yml` runs all three checks on the `xcode-27` runner.
+# For unsigned checks (contributors, CI), append CODE_SIGNING_ALLOWED=NO to both xcodebuild commands: the app tests and the iOS build pass unsigned. `.github/workflows/ci.yml` runs all three checks on the `xcode-27` runner.
 swift run Headroom --probe-claude  # diagnostic: prints live parsed /usage windows
 swift run Headroom --probe-antigravity  # one Antigravity read through agy's no-turn /usage: parsed rows or the outcome name only. On a signed-out agy it prints antigravitySignedOut and the no-op `open` shim keeps the sign-in page closed; see docs/solutions/antigravity-cli-usage-feasibility.md
 swift run Headroom --probe-muse  # one Muse read through `muse usage --json`: parsed windows or the outcome name only (an empty reply prints noUsageReported); see docs/solutions/muse-cli-usage-feasibility.md
@@ -511,6 +511,14 @@ swift build -c release -Xswiftc -DHEADROOM_BENCH && .build/release/Headroom --be
 ./Scripts/build-app.sh             # → Headroom.app (LSUIElement), then: open Headroom.app
 Scripts/dialkit.sh [scenario]      # live-tune the popover with DialKit: inspector + demo with a pinned popover (HEADROOM_DIALKIT=1; values in HeadroomSharedUI/HeadroomTuning.swift, defaults = shipped literals)
 ```
+
+For signed builds, follow [Build with your own Apple team](CONTRIBUTING.md#build-with-your-own-apple-team).
+`Config/Headroom.xcconfig` supplies upstream defaults and includes the optional, ignored
+`Config/Local.xcconfig`. Keep the shared iCloud KVS identifier independent of each target's
+bundle ID. The Mac app reads its group and widget ID from `Config/Headroom-Info.plist`
+merged into Xcode's generated plist. Before `HeadroomApp.main()`, a real bundled launch
+copies upstream settings once (never `SU*` or `companionSync.*` keys) and keeps existing values. Demos, diagnostics, tests
+and unbundled launches skip this migration.
 
 ## Official release operations
 

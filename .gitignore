@@ -22,3 +22,5 @@ DerivedData/
 
 .claude/
 Headroom.app/
+
+/Config/Local.xcconfig
