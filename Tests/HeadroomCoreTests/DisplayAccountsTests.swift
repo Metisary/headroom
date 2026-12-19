@@ -467,9 +467,7 @@ struct DisplayAccountsTests {
     }
 
     @Test func aWeakIdentityNeverMergesInTheStore() async throws {
-        let suite = "headroom.display-merge.grok.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let builtIn = ScriptedAccountProvider(id: .grok)
         let extra = ScriptedAccountProvider(id: .grok, accountID: AccountID("side"))
         let identity = AccountIdentity.grok(email: "one@example.com")!

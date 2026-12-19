@@ -17,6 +17,10 @@ struct SoftwareUpdateControllerTests {
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         defer {
             UserDefaults.standard.removePersistentDomain(forName: identifier)
+            // removePersistentDomain leaves the plist; delete the file this fixture created (#14).
+            let plist = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Preferences/\(identifier).plist")
+            try? FileManager.default.removeItem(at: plist)
             try? FileManager.default.removeItem(at: root)
         }
         let info: [String: Any] = [

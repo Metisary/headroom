@@ -37,9 +37,7 @@ struct FeedbackDiagnosticsCollectorTests {
     /// message that quotes the email surfaces none of them, and the account's label stays out.
     @MainActor
     @Test func storeSnapshotsNeverLeakEmailPlanLabelOrMessage() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let sentinelEmail = "sentinel-user@example.com"
         let sentinelPlan = "SentinelPlanName"
         let snapshot = UsageSnapshot(

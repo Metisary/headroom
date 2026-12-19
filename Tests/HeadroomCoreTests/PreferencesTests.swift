@@ -5,10 +5,7 @@ import Foundation
 /// U8 test scenarios: renewal-date round-trip and poll-interval persistence/default.
 struct PreferencesTests {
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: suite)!
-        d.removePersistentDomain(forName: suite)
-        return d
+        UserDefaults.makeEphemeral()
     }
 
     @Test func renewalDateRoundTrips() {

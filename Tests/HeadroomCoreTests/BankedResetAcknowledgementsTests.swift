@@ -7,9 +7,7 @@ struct BankedResetAcknowledgementsTests {
     private let extra = AccountKey(providerID: .codex, accountID: AccountID("extra"))
 
     private func freshRecord() -> BankedResetAcknowledgements {
-        let suite = "headroom.banked-resets.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return BankedResetAcknowledgements(defaults: defaults)
     }
 
@@ -71,9 +69,7 @@ struct BankedResetAcknowledgementsTests {
     }
 
     @Test func handWrittenEnvelopeDecodes() throws {
-        let suite = "headroom.banked-resets.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let json = """
         {"entries":[
           {"account":{"providerID":{"raw":"codex"},"accountID":{"raw":"primary"}},"count":2},
@@ -87,9 +83,7 @@ struct BankedResetAcknowledgementsTests {
     }
 
     @Test func corruptPayloadReadsEmptyAndTheNextWriteReplacesIt() {
-        let suite = "headroom.banked-resets.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         defaults.set(Data("not-json".utf8), forKey: "bankedResetAcknowledgements.v1")
         let record = BankedResetAcknowledgements(defaults: defaults)
         #expect(record.acknowledgedCount(for: builtIn) == nil)

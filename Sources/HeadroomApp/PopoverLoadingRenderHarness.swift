@@ -15,9 +15,7 @@ enum PopoverLoadingRenderHarness {
         let anchor = Date(timeIntervalSince1970: 2_000_000_000)
         let owner = LoadingDemoController(clock: LoadingDemoClock(pinned: anchor), automaticCompletion: false,
             preparationDelay: .zero, waitingDelay: .zero, probeDelay: .zero, spendDelay: .zero)
-        guard let defaults = UserDefaults(suiteName: "co.zantos.headroom.loading-render.\(UUID().uuidString)") else {
-            throw CaptureFailure.checkpoint("isolated preferences")
-        }
+        let defaults = UserDefaults.makeEphemeral()
         let store = AppComposition.demoMultiAccountStore(scenario: .loading, controller: owner, defaults: defaults)
         owner.configure(store: store)
         do {

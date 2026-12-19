@@ -14,17 +14,12 @@ struct NotificationsSettingsPaneTests {
     private struct Fixture {
         let store: UsageStore
         let defaults: UserDefaults
-        let suiteName: String
 
-        func cleanup() {
-            defaults.removePersistentDomain(forName: suiteName)
-        }
+        func cleanup() {}
     }
 
     private func makeFixture() -> Fixture {
-        let suiteName = "co.zantos.headroom.notifications-pane.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = UserDefaults.makeEphemeral()
         let store = UsageStore(
             providers: [
                 DemoUsageProvider(id: .claude, displayName: "Claude", snapshot: DemoFixture.claudeSnapshot),
@@ -32,7 +27,7 @@ struct NotificationsSettingsPaneTests {
             ],
             preferences: Preferences(defaults: defaults)
         )
-        return Fixture(store: store, defaults: defaults, suiteName: suiteName)
+        return Fixture(store: store, defaults: defaults)
     }
 
     private func presentation(

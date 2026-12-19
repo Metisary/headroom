@@ -42,9 +42,7 @@ struct PopoverRenderHarnessStoreTests {
         let expected = DemoFixture.registeredProviderOrder.filter(listed.contains)
         let harness = PopoverRenderHarness.multiStore(for: scenario)
         #expect(harness.providerOrder == expected, "\(scenario) harness")
-        let suite = "headroom.render-harness.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let demo = AppComposition.demoMultiAccountStore(scenario: scenario, defaults: defaults)
         #expect(demo.providerOrder == expected, "\(scenario) demo")
     }

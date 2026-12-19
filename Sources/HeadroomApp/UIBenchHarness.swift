@@ -13,8 +13,8 @@ import os
 ///
 /// Windows are parked below the wallpaper the way `PopoverRenderHarness` parks them: never
 /// key, the app never activated, nothing on screen. Fixtures come from `DemoFixture`, keys from
-/// in-memory stores (never the Keychain), and every run gets throwaway defaults suites that are
-/// deleted, plist included, before exit.
+/// in-memory stores (never the Keychain), and every run gets ephemeral defaults that never
+/// touch `cfprefsd` or `~/Library/Preferences` (#14).
 @MainActor
 enum UIBenchHarness {
     private static let clock = ContinuousClock()
@@ -23,9 +23,7 @@ enum UIBenchHarness {
     private static let signposter = OSSignposter(
         logHandle: OSLog(subsystem: "co.zantos.headroom.bench", category: .pointsOfInterest)
     )
-    private static let suitePrefix = "co.zantos.headroom.bench."
     private static let notificationClient = ScriptedNotificationClient(status: .notDetermined)
-    private static var createdSuites: [String] = []
     private static var report: UIBenchReport?
     private static var framePassesDone = 0
     /// `--account-layout`, seeded into every store the run builds (popover account layout plan).
@@ -69,7 +67,6 @@ enum UIBenchHarness {
             say("# DEBUG build: timings are not comparable with release runs — use swift build -c release")
             #endif
             await runSection(options)
-            removeCreatedSuites()
             var exitCode: Int32 = 0
             if let path = options.jsonPath, let report {
                 let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
@@ -297,30 +294,10 @@ enum UIBenchHarness {
     // MARK: - Fixtures
 
     private static func benchDefaults(_ kind: String) -> UserDefaults {
-        let suite = "\(suitePrefix)\(kind)\(UUID().uuidString)"
-        createdSuites.append(suite)
-        guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("bench defaults suite") }
-        defaults.removePersistentDomain(forName: suite)
-        return defaults
+        _ = kind
+        return .makeEphemeral()
     }
 
-    /// `removePersistentDomain` empties a suite but leaves its plist in ~/Library/Preferences
-    /// (eleven were left behind after the audit), so the exact files this run created go too.
-    private static func removeCreatedSuites() {
-        let preferencesDirectory = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Preferences", isDirectory: true)
-        for suite in createdSuites where suite.hasPrefix(suitePrefix) {
-            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
-            CFPreferencesAppSynchronize(suite as CFString)
-            flushPreferencesDaemon(suite)
-            try? FileManager.default.removeItem(at: preferencesDirectory.appendingPathComponent("\(suite).plist"))
-        }
-        createdSuites = []
-    }
-
-    /// Ctrl-C, `kill`, and the `perl -e 'alarm N'` time limit the docs recommend still remove this
-    /// run's own suites (code review, 2026-10-04): without this, an interrupted run left its
-    /// plists behind and no later run would clean them up.
     private static var signalSources: [any DispatchSourceSignal] = []
 
     private static func installCleanupOnSignals() {
@@ -328,32 +305,10 @@ enum UIBenchHarness {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             source.setEventHandler {
-                MainActor.assumeIsolated {
-                    removeCreatedSuites()
-                    exit(128 + sig)
-                }
+                exit(128 + sig)
             }
             source.resume()
             signalSources.append(source)
-        }
-    }
-
-    /// cfprefsd writes an emptied domain lazily (about 10s later, or when this process exits),
-    /// which re-creates a plist deleted before that write. A read of the domain from another
-    /// process makes it write first, so the delete that follows is the last word. Measured
-    /// 2026-10-04: 6 of 6 suites left nothing this way; deleting straight away left 6 of 6.
-    /// A read-only `defaults read`, run to completion in the foreground.
-    private static func flushPreferencesDaemon(_ suite: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        process.arguments = ["read", suite]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return
         }
     }
 

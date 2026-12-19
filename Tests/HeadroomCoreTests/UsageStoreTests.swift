@@ -1047,9 +1047,7 @@ struct UsageStoreTests {
     }
 
     @Test func menuBarPercentageVisibilityPersistsThroughStore() {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let store = UsageStore(
             providers: [StubProvider(id: .claude, displayName: "Claude", snapshot: .pending(for: .claude))],
@@ -1350,9 +1348,7 @@ struct UsageStoreTests {
     }
 
     @Test func menuBarProviderSelectionDropsProvidersMissingFromRegistry() {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let store = UsageStore(
             providers: [StubProvider(id: .claude, displayName: "Claude", snapshot: .pending(for: .claude))],
@@ -1610,7 +1606,7 @@ struct UsageStoreTests {
     }
 
     @Test func menuBarRestoresIndependentOrderForAllFourProviders() async {
-        let defaults = UserDefaults(suiteName: "headroom.tests.\(UUID().uuidString)")!
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.setSurfaceEnabled(true, for: .grokSubscription)
         preferences.setSurfaceEnabled(true, for: .cursorSubscription)
@@ -1872,9 +1868,7 @@ struct UsageStoreTests {
     }
 
     @Test func appDisplaySnapshotCanHideCodexSparkCountersOnly() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.showCodexSparkCountersInApp = false
         let store = UsageStore(providers: [
@@ -2240,9 +2234,7 @@ struct UsageStoreTests {
     }
 
     @Test func hidingSparkCountersKeepsBankedResets() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.showCodexSparkCountersInApp = false
         let store = UsageStore(providers: [
@@ -2578,9 +2570,7 @@ struct UsageStoreTests {
     /// Default-login plan U7 / AE5: with no record store, nothing remembered and no merge,
     /// the display projection is the engine list and its main account, through Make Main.
     @Test func displayProjectionEqualsTheEngineListWithoutRememberedAccounts() {
-        let suite = "headroom.display.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let registry = AccountRegistry(defaults: defaults)
         let work = registry.addAccount(for: .claude, label: "Work")!
         let store = UsageStore(
@@ -2609,16 +2599,12 @@ struct UsageStoreTests {
     /// a persisted menu-bar window source from actually using the app was leaking into
     /// the default-behavior expectations.
     private func freshPreferences() -> Preferences {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return Preferences(defaults: defaults)
     }
 
     private func freshContinuityDefaults() -> UserDefaults {
-        let suite = "headroom.continuity.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 
@@ -2696,9 +2682,7 @@ struct UsageStoreTests {
     }
 
     @Test func disablingWidgetsExportsDisabledState() {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let exporter = SpyWidgetExporter()
         let store = UsageStore(
@@ -2761,9 +2745,7 @@ struct UsageStoreTests {
     }
 
     @Test func enablingWidgetSparkCountersReexportsSnapshot() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let exporter = SpyWidgetExporter()
         let store = UsageStore(
@@ -2790,9 +2772,7 @@ struct UsageStoreTests {
     }
 
     @Test func phoneSyncDefaultsOffAndExportsOnlyWhenEnabled() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let phoneExporter = SpyWidgetExporter()
         let store = UsageStore(
@@ -2833,9 +2813,7 @@ struct UsageStoreTests {
     }
 
     @Test func apiSpendProvidersOnlyFetchWhenEnabled() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let spend = CountingSpendProvider(id: .codex, displayName: "OpenAI API")
         let store = UsageStore(
@@ -2884,9 +2862,7 @@ struct UsageStoreTests {
     }
 
     @Test func surfaceToggleUpdatesObservableStateImmediately() {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let store = UsageStore(providers: [], preferences: preferences)
 
@@ -2941,9 +2917,7 @@ struct UsageStoreTests {
     }
 
     @Test func apiSpendOnlyRefreshDoesNotFetchSubscriptions() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let subscription = CountingProvider(id: .claude, displayName: "Claude")
         let spend = CountingSpendProvider(id: .codex, displayName: "OpenAI API")
@@ -2962,9 +2936,7 @@ struct UsageStoreTests {
     }
 
     @Test func apiSpendOnlyRefreshExportsWidgetAndPhoneSnapshots() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.syncToIPhoneEnabled = true
         let widgetExporter = SpyWidgetExporter()
@@ -2995,9 +2967,7 @@ struct UsageStoreTests {
     }
 
     @Test func apiSpendSurfaceToggleReexportsRemovedSpend() async {
-        let suite = "headroom.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         let exporter = SpyWidgetExporter()
         let spend = CountingSpendProvider(id: .codex, displayName: "OpenAI API")
@@ -3374,9 +3344,7 @@ struct UsageStoreTests {
     }
 
     private func freshSignOutDefaults() -> UserDefaults {
-        let suite = "headroom.signout.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 }

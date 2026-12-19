@@ -63,9 +63,7 @@ final class DefaultLoginRig {
         primary = ScriptedAccountProvider(id: provider)
         key = AccountKey(providerID: provider, accountID: .primary)
         phone = countsPhoneExports ? SpyPhoneSync() : nil
-        let suite = "headroom.default-login.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         self.defaults = defaults
         registry = AccountRegistry(defaults: defaults)
         ledger = UseItUpLedger(defaults: defaults)

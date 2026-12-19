@@ -5,9 +5,7 @@ import Testing
 /// U1: notification switches, the reminder rule list, and the Applies-to scope.
 struct NotificationPreferencesTests {
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.notification-prefs.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 
@@ -230,9 +228,7 @@ struct NotificationPreferencesTests {
 @MainActor
 struct NotificationPreferencesStoreTests {
     private func freshPreferences() -> Preferences {
-        let suite = "headroom.notification-store.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return Preferences(defaults: defaults)
     }
 

@@ -157,9 +157,7 @@ struct LoadingDemoTests {
     /// `defaultLoginRecords.v1`; a real launch gets the UserDefaults store over the suite it
     /// is handed.
     @Test func demoRecordStoreIsInMemoryAndARealLaunchWritesItsDefaults() throws {
-        let suite = "headroom.tests.default-login-records.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults.makeEphemeral()
         let key = "defaultLoginRecords.v1"
         let payload = Data("records".utf8)
 

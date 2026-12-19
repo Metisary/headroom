@@ -344,9 +344,7 @@ struct PopoverColumnsSizingTests {
     // MARK: Colab line (Colab refill plan U3)
 
     private func colabStore(billingDay: Int?, showsColab: Bool = true) async -> UsageStore {
-        let suite = "headroom.tests.colab.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let preferences = Preferences(defaults: defaults)
         preferences.setSurfaceEnabled(true, for: .antigravitySubscription)
         preferences.showsAntigravityColabCredits = showsColab
@@ -544,8 +542,7 @@ struct PopoverColumnsSizingTests {
 
     private func defaults() -> UserDefaults {
         let name = "co.zantos.headroom.popover-columns.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

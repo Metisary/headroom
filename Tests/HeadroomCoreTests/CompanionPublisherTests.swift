@@ -24,9 +24,7 @@ struct CompanionPublisherTests {
         var state: CompanionPublishCapture?
 
         init(autoSchedule: Bool = false, sleep: (@Sendable (TimeInterval) async -> Void)? = nil) {
-            let suite = "headroom.publisher.\(UUID().uuidString)"
-            let defaults = UserDefaults(suiteName: suite)!
-            defaults.removePersistentDomain(forName: suite)
+            let defaults = UserDefaults.makeEphemeral()
             let store = RecordingKeyValueStore()
             let clock = ManualClock(F.date().date)
             let lifecycle = RecordingLifecycle()

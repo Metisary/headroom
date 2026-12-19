@@ -91,9 +91,8 @@ struct DirectSyncMacCoordinatorTests {
     private func makeCoordinator(
         tailscale: FakeTailscaleClient, serverName: String? = "Test Mac",
         lookups: NameLookups? = nil
-    ) -> (DirectSyncCoordinator, UserDefaults, String) {
-        let suite = "test.directSync.coordinator.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+    ) -> (DirectSyncCoordinator, UserDefaults) {
+        let defaults = UserDefaults.makeEphemeral()
         let coordinator = DirectSyncCoordinator(
             preferences: Preferences(defaults: defaults),
             lineage: CompanionLineage(defaults: defaults),
@@ -108,7 +107,7 @@ struct DirectSyncMacCoordinatorTests {
             tailscale: tailscale.client,
             listenPort: 0,
             publishDelay: .milliseconds(20))
-        return (coordinator, defaults, suite)
+        return (coordinator, defaults)
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async {
@@ -126,8 +125,7 @@ struct DirectSyncMacCoordinatorTests {
 
     @Test func offThenOnQuicklyEndsRunningWithRoutes() async {
         let tailscale = FakeTailscaleClient()
-        let (coordinator, defaults, suite) = makeCoordinator(tailscale: tailscale)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeCoordinator(tailscale: tailscale)
 
         coordinator.tailscaleServeEnabled = true
         coordinator.isEnabled = true
@@ -152,8 +150,7 @@ struct DirectSyncMacCoordinatorTests {
 
     @Test func onThenOffQuicklyEndsStopped() async {
         let tailscale = FakeTailscaleClient()
-        let (coordinator, defaults, suite) = makeCoordinator(tailscale: tailscale)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeCoordinator(tailscale: tailscale)
 
         coordinator.isEnabled = true
         coordinator.isEnabled = false
@@ -167,9 +164,8 @@ struct DirectSyncMacCoordinatorTests {
     @Test func theMacsNameIsLookedUpOnlyWhenDirectSyncTurnsOnAndOffTheMainThread() async {
         let tailscale = FakeTailscaleClient()
         let lookups = NameLookups()
-        let (coordinator, defaults, suite) = makeCoordinator(
+        let (coordinator, defaults) = makeCoordinator(
             tailscale: tailscale, serverName: nil, lookups: lookups)
-        defer { defaults.removePersistentDomain(forName: suite) }
 
         await coordinator.startIfEnabled()
         #expect(lookups.count == 0)
@@ -191,8 +187,7 @@ struct DirectSyncMacCoordinatorTests {
 
     @Test func aSnapshotReadBuildsTheCaptureThatMergesSkipped() async throws {
         let tailscale = FakeTailscaleClient()
-        let (coordinator, defaults, suite) = makeCoordinator(tailscale: tailscale)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeCoordinator(tailscale: tailscale)
         let builds = NameLookups()
         coordinator.bind(
             captureProvider: {
@@ -318,9 +313,8 @@ struct DirectSyncMacCoordinatorTests {
 
     private func makeRecoveryCoordinator(
         tailscale: ScriptedTailscale, network: ManualNetwork, listenPort: UInt16 = 0
-    ) -> (DirectSyncCoordinator, UserDefaults, String) {
-        let suite = "test.directSync.recovery.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+    ) -> (DirectSyncCoordinator, UserDefaults) {
+        let defaults = UserDefaults.makeEphemeral()
         let coordinator = DirectSyncCoordinator(
             preferences: Preferences(defaults: defaults),
             lineage: CompanionLineage(defaults: defaults),
@@ -331,14 +325,13 @@ struct DirectSyncMacCoordinatorTests {
             tailscale: tailscale.client,
             listenPort: listenPort,
             publishDelay: .milliseconds(20))
-        return (coordinator, defaults, suite)
+        return (coordinator, defaults)
     }
 
     @Test func serveThatFailedAtLoginIsRetriedOnANetworkChange() async {
         let tailscale = ScriptedTailscale(up: false)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
 
         coordinator.tailscaleServeEnabled = true
         coordinator.isEnabled = true
@@ -358,8 +351,7 @@ struct DirectSyncMacCoordinatorTests {
     @Test func aSuccessfulStatusReadClearsAStaleTailscaleIsNotRunning() async {
         let tailscale = ScriptedTailscale(up: false)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
 
         coordinator.tailscaleServeEnabled = true
         coordinator.isEnabled = true
@@ -377,8 +369,7 @@ struct DirectSyncMacCoordinatorTests {
     @Test func aSlowRefreshNeverOverwritesOneStartedAfterIt() async {
         let tailscale = ScriptedTailscale(up: true)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
 
         coordinator.isEnabled = true
         await waitUntil { coordinator.serverState.isRunning && !coordinator.isApplying }
@@ -400,8 +391,7 @@ struct DirectSyncMacCoordinatorTests {
     @Test func aListenerThatFailsAfterItWasReadyIsStartedAgain() async {
         let tailscale = ScriptedTailscale(up: true)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
 
         coordinator.isEnabled = true
         await waitUntil { coordinator.serverState.isRunning && !coordinator.isApplying }
@@ -421,9 +411,8 @@ struct DirectSyncMacCoordinatorTests {
         let blocker = try PortBlocker()
         let tailscale = ScriptedTailscale(up: true)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(
+        let (coordinator, defaults) = makeRecoveryCoordinator(
             tailscale: tailscale, network: network, listenPort: blocker.port)
-        defer { defaults.removePersistentDomain(forName: suite) }
 
         coordinator.isEnabled = true
         await waitUntil { !coordinator.isApplying }
@@ -448,8 +437,7 @@ struct DirectSyncMacCoordinatorTests {
     @Test func shutdownDuringServeEnableRemovesTheRouteAndNothingStartsAfter() async {
         let tailscale = ScriptedTailscale(up: true)
         let network = ManualNetwork()
-        let (coordinator, defaults, suite) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let (coordinator, defaults) = makeRecoveryCoordinator(tailscale: tailscale, network: network)
 
         tailscale.holdEnables()
         coordinator.tailscaleServeEnabled = true

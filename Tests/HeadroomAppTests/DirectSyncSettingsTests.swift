@@ -15,9 +15,7 @@ final class DirectSyncSettingsTests: XCTestCase {
     }
 
     func testCoordinatorMintsAndClearsPairingGrantAndRevokesDevices() {
-        let suiteName = "test.directSync.app.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
 
         let prefs = Preferences(defaults: defaults)
         let lineage = CompanionLineage(defaults: defaults)

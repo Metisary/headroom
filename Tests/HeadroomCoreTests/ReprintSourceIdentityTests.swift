@@ -26,7 +26,7 @@ struct ReprintSourceIdentityTests {
     @Test func automaticSourceChangesWhenPendingMainIsDetachedDuringSpend() async throws {
         let anchor = Date(timeIntervalSince1970: 2_000_000_000)
         let clock = MutableDateSource(anchor)
-        let defaults = UserDefaults(suiteName: "headroom.footer-sources.\(UUID())")!
+        let defaults = UserDefaults.makeEphemeral()
         let prefs = Preferences(defaults: defaults)
         prefs.menuBarFillSource = .auto
         prefs.setSurfaceEnabled(true, for: .anthropicAPI)

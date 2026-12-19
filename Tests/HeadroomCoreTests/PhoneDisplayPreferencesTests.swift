@@ -10,9 +10,7 @@ struct PhoneDisplayPreferencesTests {
         percentageMode: .used, accountTitleInk: .brand, appSparkEnabled: true)
 
     private func freshDefaults() -> UserDefaults {
-        let suite = "headroom.phone-display.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return defaults
     }
 

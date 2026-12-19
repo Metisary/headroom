@@ -6,10 +6,7 @@ struct DemoScreenshotDataVariantsTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func variantKeyRoundTripsInCompanionDemoModeStore() throws {
-        let suiteName = "DemoScreenshotDataVariantsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = UserDefaults.makeEphemeral()
         let store = CompanionDemoModeStore(defaults: defaults)
 
         // Defaults to "full" when unset
@@ -29,12 +26,8 @@ struct DemoScreenshotDataVariantsTests {
     }
 
     @Test func unknownVariantDefaultsToFull() {
-        let suiteName = "DemoScreenshotDataVariantsTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)
-        defaults?.removePersistentDomain(forName: suiteName)
-        defer { defaults?.removePersistentDomain(forName: suiteName) }
-
-        defaults?.set("unknownVariant", forKey: CompanionDemoModeStore.variantKey)
+        let defaults = UserDefaults.makeEphemeral()
+        defaults.set("unknownVariant", forKey: CompanionDemoModeStore.variantKey)
         let store = CompanionDemoModeStore(defaults: defaults)
 
         #expect(store.variant == "unknownVariant")

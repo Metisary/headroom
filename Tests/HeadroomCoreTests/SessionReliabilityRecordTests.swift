@@ -8,8 +8,7 @@ struct SessionReliabilityRecordTests {
     private let codex = AccountKey(providerID: .codex, accountID: .primary)
 
     private func defaults() -> UserDefaults {
-        UserDefaults(suiteName: "headroom.session-reliability.tests.\(UUID().uuidString)")!
-    }
+        UserDefaults.makeEphemeral()}
 
     private func live(_ provider: ProviderID) -> UsageSnapshot {
         .live(provider, windows: [UsageWindow(kind: .fiveHour, utilization: 10, resetsAt: Date().addingTimeInterval(3600))])

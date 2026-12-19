@@ -19,14 +19,6 @@ struct DirectSyncMacCheckNowTests {
         let store: CheckNowKeyValueStore
         let clock: ManualClock
         let delivered: ReceiptLog
-        let defaultsSuite: SuiteCleanup
-    }
-
-    /// Removes the rig's UUID-named defaults suite once the test drops the rig.
-    final class SuiteCleanup: Sendable {
-        let name: String
-        init(_ name: String) { self.name = name }
-        deinit { UserDefaults().removePersistentDomain(forName: name) }
     }
 
     @MainActor
@@ -36,9 +28,7 @@ struct DirectSyncMacCheckNowTests {
 
     private func rig(iCloud: Bool, direct: Bool, store: CheckNowKeyValueStore = CheckNowKeyValueStore()) -> Rig {
         let clock = ManualClock(t0)
-        let suite = "headroom.checknow.direct.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         let host = ChannelCheckNowHost(clock: clock)
         host.iCloudEnabled = iCloud
         host.directEnabled = direct
@@ -48,8 +38,7 @@ struct DirectSyncMacCheckNowTests {
         let log = ReceiptLog()
         coordinator.onReceipt = { log.receipts.append($0) }
         return Rig(
-            coordinator: coordinator, host: host, store: store, clock: clock, delivered: log,
-            defaultsSuite: SuiteCleanup(suite))
+            coordinator: coordinator, host: host, store: store, clock: clock, delivered: log)
     }
 
     private func requestID(_ n: Int) -> String { String(format: "d0d0d0d0-0000-4000-8000-%012d", n) }

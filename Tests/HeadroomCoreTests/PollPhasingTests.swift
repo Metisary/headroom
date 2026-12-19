@@ -170,9 +170,7 @@ struct PollPhasingStoreTests {
     }
 
     private func isolatedPreferences() -> Preferences {
-        let suite = "headroom.pollphasing.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults.makeEphemeral()
         return Preferences(defaults: defaults)
     }
 
