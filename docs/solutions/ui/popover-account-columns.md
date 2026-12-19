@@ -24,8 +24,7 @@ tags: [swiftui, menubarextra, window-sizing, layout, measurement, popover, colum
 
 ## Context
 
-The popover account layout plan
-lets the popover add a second column (384pt → 750pt) once one column of provider cards would pass
+The automatic layout lets the popover add a second column (384pt → 750pt) once one column of provider cards would pass
 the 640pt cap. The column count must not change while the popover is open because data loaded
 (R6). A throwaway spike (U1, 2026-10-11) drove the real `MenuBarExtra` window with an env-gated
 width and sampled its frame every 8ms with `CGWindowListCopyWindowInfo`.
@@ -43,7 +42,7 @@ width and sampled its frame every 8ms with `CGWindowListCopyWindowInfo`.
 4. **A width set on open is late.** Setting it on the next runloop turn after `onAppear` showed
    the old width for ~116ms first.
 
-## What the popover does
+## How the automatic layout works
 
 - **Plan when the popover closes.** `PopoverPlanModel.popoverDidClose()` bumps the generation and
   replans from the heights just drawn, so the next open already has the right width. A first open
@@ -80,6 +79,36 @@ width and sampled its frame every 8ms with `CGWindowListCopyWindowInfo`.
   two columns (column 1 starting at its first surviving item) while new accounts wait to be
   measured. It is drawn, never stored: it carries the old generation under new IDs and would pass
   for an already-made plan.
+
+## Saved card order
+
+**Edit Card Layout** opens two columns of fixed-height tiles. Each provider appears once,
+where its first fragment was. API spend moves like any other card. Dragging, the arrow keys
+and VoiceOver use the same insertion slots. A move across columns keeps the row when it fits
+and appends otherwise.
+
+`PopoverTileLayout` reserves space for one extra row if a column can grow. The pointer moves
+the held tile inside layout. The other tiles preview their new slots without changing the
+draft or the height. On release, one transaction clears the pointer and commits the move
+to the draft. See [Layout-owned drag position](swiftui-layout-owned-drag-position.md).
+
+**Done** saves the draft to `Preferences.popoverCardArrangement`. Closing the popover commits
+completed moves before `popoverDidClose` sizes the next window. With no completed move,
+closing keeps the previous layout. **Reset** removes the key. After editing, the shell keeps
+its width until close so the window can shrink while hidden.
+
+`PopoverCardArrangement` keeps the first occurrence of each known ID across two columns.
+A visible edit restores hidden cards at their saved indices, clamped to the column end.
+A newly visible card without a slot joins the column with fewer visible cards, left on a tie.
+The store saves that choice so toggling another provider cannot move it later.
+
+`ArrangedPopoverColumns` supplies one slot per visible card and the split directly.
+The automatic planner and its carry logic stay idle. The whole card reports its height,
+including setup or recovery content. An empty column or **Scroll vertically** folds the
+two lists into one, left first. Edit still shows the saved split.
+
+Run `swift run Headroom --render-popover <dir> --render-scenario arrange-cards` to compare
+the editor with the saved layout in both appearances.
 
 ## Scroll vertically (Nov 2026)
 

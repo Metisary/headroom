@@ -152,7 +152,7 @@ and launch-at-login isolated from the user's CLI files and system services.
 
 **Popover account layout (Oct 2026).** Settings › Appearance offers **Account layout:
 Standard / Compact** (`AccountLayout`, Mac-only: it never reaches the phone, the widgets or the
-menu bar, KTD8). Both layouts share one column rule: one 384pt column until the single-column
+menu bar, KTD8). Both layouts default to automatic columns: one 384pt column until the single-column
 cards would pass the 640pt cap, then exactly two (750pt), read down then across, never three
 (`AccountColumnsPlanner` in Core). With **Scroll vertically** chosen
 (`expandAccountsHorizontally` off) there is no second column: the list grows until it reaches the
@@ -164,12 +164,24 @@ the name alone. Core `StandardCardRecipe` uses the menu bar resolver for average
 picks the accounts that can fit on one line. The popover reads a provider's display rows once
 for both fragments. Only this layout opts into `MicroRowLayout`'s new columns and moves “left”
 or “used” to the popover title. Compact draws one line per account (`CompactAccountRow`, decided by Core `CompactAccountRowRecipe`) and keeps the Standard
-section for any account whose state needs an action. The plan is made when the popover closes,
+section for any account whose state needs an action. The automatic plan is made when the popover closes,
 from the heights it last drew, and on an account-set change; heights never replan while it is
 open. `MenuBarExtra` grows its window with the content but never shrinks it, so `PopoverView`
 fits a narrower window itself, while it is hidden, and `PopoverWindowHeightFitter` shortens a
 too-tall one with its top edge kept (shrink-only on macOS 26, both ways on 15). See
 `docs/solutions/ui/popover-account-columns.md`.
+
+**Arrange Cards (Dec 2026).** The pencil beside Settings opens a two-column editor for
+whole provider cards and API spend. A split provider starts where its first fragment was.
+Drag a tile, use the arrow keys on a focused tile, or use the VoiceOver move actions.
+**Done** saves. Closing saves completed moves and discards an unfinished drag. **Reset**
+removes the preference and restores the automatic planner. A narrower window waits until close.
+
+Core `PopoverCardArrangement` stores two lists of card IDs. Keep it Mac-only. Its
+`UsageStore` setter must never call `exportPhoneSyncSnapshot()` or export a widget snapshot.
+A switched-off card keeps its place. A new card joins the shorter visible column, left on a tie.
+`ArrangedPopoverColumns` bypasses the automatic split and measures each whole card once.
+**Scroll vertically** or an empty column shows a single list in column order and preserves the split.
 
 The popover meter style is one global `MeterStyle`, persisted as three independent
 UserDefaults-backed preferences (format, shape, fill) and mirrored by `UsageStore`. Widget and
@@ -490,6 +502,7 @@ swift run Headroom --probe-muse  # one Muse read through `muse usage --json`: pa
 swift run Headroom --probe-opencode [--opencode-home <dir>] [--opencode-executable <path>]  # one OpenCode usage read: parsed windows or the outcome name only. Without --opencode-home it reads the built-in default home (a 2.x client migrates a 1.x home one way: never run it bare on a home that must stay 1.x). --opencode-executable is DEBUG-only and needs --opencode-home; see docs/solutions/opencode-cli-usage-feasibility.md
 Headroom.app/Contents/MacOS/Headroom --dump-phone-sync  # what the Mac published for the phone: key names, sizes, ladder level (signed bundle only; `swift run` has no KVS entitlement)
 swift run Headroom --render-widgets <dir> [--widget-style <id>] [--widget-fixture <name>] [--widget-quick] [--widget-transparent]  # headless widget-style renders + overflow sweep; --widget-transparent renders on transparent backgrounds at 4× for compositing
+swift run Headroom --render-popover <dir> --render-scenario arrange-cards  # Edit and saved positions in both appearances
 swift run Headroom --render-popover <dir> --loading-only  # pinned, offscreen loading checkpoints; native acceptance remains separate
 swift run Headroom --render-popover <dir> [--render-scenario <name>] [--account-layout standard|compact]  # one scenario (light + dark) at the popover's real column width; `--render-scenario remembered` poses remembered rows, `--render-scenario merged` the one-row merge
 swift run Headroom --demo [loading|multi-2|multi-3|multi-5|multi-7|multi-20|multi-mixed|spend-states|spend-retained|banked-resets|five-providers|six-providers|copilot-no-reading|opencode-no-go|opencode-update|opencode-limited|muse-no-reading|remembered|merged]  # fixture data; loading exercises delayed probes/spend and inert setup; multi-20 is the tested envelope; six-providers is the every-provider demo and now carries all eight providers, Antigravity and Muse included, in registry order with Antigravity directly above Copilot and Muse last (five-providers stays Claude, Codex, Grok, Cursor and Copilot); opencode-no-go, opencode-update and opencode-limited pose the no-Go card, the update-required state and a limited monthly window; muse-no-reading poses Muse's empty reply beside Claude; remembered shows a live default plus a dimmed and a fully reset remembered row for Claude and Codex, from an in-memory record store; merged shows the default login and the extra that reads the same account as one live row, beside a dimmed remembered row (mock scenario B)

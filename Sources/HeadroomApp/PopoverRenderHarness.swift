@@ -160,10 +160,30 @@ enum PopoverRenderHarness {
             // U8 (popover account layout plan): one popover scenario in both appearances, so a
             // multi-20 or multi-7 check doesn't wait on every other capture.
             if let name = renderScenarioArgument() {
+                if name == "arrange-cards" {
+                    for dark in [false, true] {
+                        let store = multiStore(for: .multiProviders)
+                        let editor = PopoverCardEditor()
+                        store.setPopoverCardArrangement(PopoverCardArrangement(columns: [
+                            [.provider(.codex), .spend, .provider(.cursor)],
+                            [.provider(.grok), .provider(.claude)]
+                        ]))
+                        editor.begin(fragments: [], in: store)
+                        for pose in ["edit", "saved"] {
+                            if pose == "saved" { editor.save(in: store) }
+                            let url = outDir.appendingPathComponent("popover-\(name)-\(pose)-\(dark ? "dark" : "light").png")
+                            if await renderMulti(store: store, dark: dark, to: url, editor: editor) {
+                                print("✓ \(url.path)")
+                            } else { failedPaths.append(url.path) }
+                        }
+                    }
+                    for path in failedPaths { print("✗ Failed to render \(path)") }
+                    exit(failedPaths.isEmpty ? 0 : 1)
+                }
                 let scenario = MultiAccountScenario(rawValue: name)
                 let state = State(rawValue: name)
                 if scenario == nil, state == nil, name != "standard-accounts" {
-                    let valid = State.allCases.map(\.rawValue) + MultiAccountScenario.allCases.map(\.rawValue) + ["standard-accounts"]
+                    let valid = State.allCases.map(\.rawValue) + MultiAccountScenario.allCases.map(\.rawValue) + ["standard-accounts", "arrange-cards"]
                     FileHandle.standardError.write(Data("✗ Unknown --render-scenario '\(name)'. Valid: \(valid.joined(separator: ", "))\n".utf8))
                     exit(2)
                 }
@@ -376,14 +396,16 @@ enum PopoverRenderHarness {
         await renderMulti(store: multiStore(for: scenario), dark: dark, to: url)
     }
 
-    private static func renderMulti(store: UsageStore, dark: Bool, to url: URL) async -> Bool {
+    private static func renderMulti(
+        store: UsageStore, dark: Bool, to url: URL, editor: PopoverCardEditor = PopoverCardEditor()
+    ) async -> Bool {
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         ClaudeSetupSession.openedSetupAt = nil
         CodexSetupSession.openedSetupAt = nil
         store.refreshNow()
         try? await Task.sleep(for: .milliseconds(700))
         await awaitSettledRefresh(store)
-        return await snapshotPopover(store: store, dark: dark, to: url)
+        return await snapshotPopover(store: store, dark: dark, to: url, editor: editor)
     }
 
     /// The store a multi-account capture draws, set up the way `AppComposition.demoMultiAccountStore`
@@ -455,8 +477,10 @@ enum PopoverRenderHarness {
     /// desk margin — 432 for one column, 798 for two — not a fixed 432. The column plan is
     /// made from measured heights and lands a main-queue turn after the first layout, so the
     /// window is refitted once it has.
-    private static func snapshotPopover(store: UsageStore, dark: Bool, to url: URL) async -> Bool {
-        let root = PopoverView(store: store, onOpenSettings: {})
+    private static func snapshotPopover(
+        store: UsageStore, dark: Bool, to url: URL, editor: PopoverCardEditor = PopoverCardEditor()
+    ) async -> Bool {
+        let root = PopoverView(store: store, onOpenSettings: {}, cardEditor: editor)
             .padding(24)
             .background {
                 // Desk backdrop so the system surface has something to sample (mirrors the mockup).
