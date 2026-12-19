@@ -23,6 +23,7 @@ public struct PopoverCardArrangement: Equatable, Sendable {
     }
 
     public let columns: [[CardID]]
+    public var isEmpty: Bool { columns.allSatisfy(\.isEmpty) }
 
     public init(columns: [[CardID]]) {
         var seen = Set<CardID>()

@@ -103,8 +103,8 @@ A newly visible card without a slot joins the column with fewer visible cards, l
 The store saves that choice so toggling another provider cannot move it later.
 
 `ArrangedPopoverColumns` supplies one slot per visible card and the split directly.
-The automatic planner and its carry logic stay idle. The whole card reports its height,
-including setup or recovery content. An empty column or **Scroll vertically** folds the
+The automatic planner, its carry logic and its measured heights stay idle, and closing leaves
+the saved heights alone so **Reset** can plan from them. An empty column or **Scroll vertically** folds the
 two lists into one, left first. Edit still shows the saved split.
 
 Run `swift run Headroom --render-popover <dir> --render-scenario arrange-cards` to compare

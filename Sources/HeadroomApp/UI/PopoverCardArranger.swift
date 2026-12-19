@@ -154,6 +154,9 @@ struct PopoverCardArranger: View {
     @FocusState private var focus: PopoverCardID?
     @State private var pointer: (id: PopoverCardID, travel: CGSize)?
     @State private var preview: PopoverCardArrangement?
+    /// The last tile picked up stays in front while it settles into its slot.
+    @State private var front: PopoverCardID?
+    @GestureState private var isDragging = false
     @Namespace private var gridSpace
 
     private var grid: PopoverTileGrid {
@@ -175,11 +178,20 @@ struct PopoverCardArranger: View {
                     if let slot = draft.slot(of: id) {
                         tile(id, slot: slot)
                             .layoutValue(key: TileID.self, value: id)
-                            .zIndex(pointer?.id == id ? 1 : 0)
+                            .zIndex(front == id ? 1 : 0)
                     }
                 }
             }
             .coordinateSpace(.named(gridSpace))
+            // SwiftUI skips `onEnded` when a drag is cancelled. Put the tile back, or every
+            // later move would find a drag still in progress.
+            .onChange(of: isDragging) {
+                guard !isDragging, pointer != nil else { return }
+                withAnimation(HeadroomMotion.resolved(HeadroomMotion.dragSettle, .movement, reduceMotion: reduceMotion)) {
+                    pointer = nil
+                    preview = nil
+                }
+            }
             .background {
                 HStack(spacing: metrics.cardGap) {
                     ForEach(0..<2, id: \.self) { _ in
@@ -212,6 +224,9 @@ struct PopoverCardArranger: View {
         .padding(.horizontal, tuning.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .raisedTile(cornerRadius: tuning.cardCornerRadius)
+        // The dark card fill is translucent. A held tile must hide the ones it passes over.
+        .background(Color(nsColor: .windowBackgroundColor),
+                    in: RoundedRectangle(cornerRadius: tuning.cardCornerRadius, style: .continuous))
         .contentShape(Rectangle())
         .focusable()
         .focused($focus, equals: id)
@@ -240,7 +255,9 @@ struct PopoverCardArranger: View {
     private func drag(_ id: PopoverCardID) -> some Gesture {
         // Match the pill shelf's three-point threshold. Travel is relative to the stationary grid.
         DragGesture(minimumDistance: 3, coordinateSpace: .named(gridSpace))
+            .updating($isDragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
+                front = id
                 pointer = (id, value.translation)
                 let next = draft.moving(id, to: grid.drop(at: value.location))
                 if next != preview {

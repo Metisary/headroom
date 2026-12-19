@@ -17,6 +17,10 @@ struct PopoverCardArrangementTests {
         defaults.set([["codex", "unknown", "codex"], ["claude", "codex", "spend"], ["grok"]],
                      forKey: "popoverCardArrangement")
         #expect(preferences.popoverCardArrangement?.columns == [[b], [a, d]])
+        for nothingKnown in [[], [[], []], [["unknown"]]] as [[[String]]] {
+            defaults.set(nothingKnown, forKey: "popoverCardArrangement")
+            #expect(preferences.popoverCardArrangement == nil)
+        }
         preferences.popoverCardArrangement = Arrangement(columns: [[d, c, a]])
         #expect(Preferences(defaults: defaults).popoverCardArrangement?.columns == [[d, c, a], []])
         preferences.popoverCardArrangement = nil
@@ -66,6 +70,34 @@ struct PopoverCardArrangementTests {
         #expect(preferences.popoverCardArrangement == nil)
     }
 
+    @MainActor @Test func savingWithNoCardsStaysAutomatic() {
+        let defaults = UserDefaults.makeEphemeral()
+        let store = UsageStore(providers: [], preferences: Preferences(defaults: defaults))
+        store.setPopoverCardArrangement(Arrangement(columns: [[], []]))
+        #expect(store.popoverCardArrangement == nil)
+        #expect(defaults.object(forKey: "popoverCardArrangement") == nil)
+    }
+
+    /// A spend card appears with its first amount, after the arrangement was saved without it.
+    @MainActor @Test func aSpendCardThatAppearsLaterTakesAndKeepsAPlace() async {
+        let preferences = Preferences(defaults: .makeEphemeral())
+        let spend = LateSpend()
+        let store = UsageStore(
+            providers: [ProviderID.claude, .codex].map {
+                StubProvider(id: $0, displayName: $0.displayName, snapshot: .pending(for: $0))
+            },
+            apiSpendProviders: [spend], preferences: preferences
+        )
+        store.setSurfaceEnabled(true, for: .openAIAPI)
+        await store.refreshAPISpendOnly()
+        #expect(store.visiblePopoverCards == [a, b])
+        store.setPopoverCardArrangement(Arrangement(columns: [[a, b], []]))
+        spend.amount = 12
+        await store.refreshAPISpendOnly()
+        #expect(store.visiblePopoverCards == [a, b, d])
+        #expect(preferences.popoverCardArrangement?.columns == [[a, b], [d]])
+    }
+
     @Test func everyPermutationAndSplitKeepsAllCardsExactlyOnceAfterEditing() {
         let cards = [a, b, c, d]
         func check(_ order: [Card]) {
@@ -77,9 +109,11 @@ struct PopoverCardArrangementTests {
                 let saved = Arrangement(columns: [Array(order.prefix(split)), Array(order.dropFirst(split))])
                 for mask in 0..<(1 << cards.count) {
                     let visible = cards.indices.filter { mask & (1 << $0) != 0 }.map { cards[$0] }
-                    let edit = Arrangement(columns: [Array(visible.reversed()), visible + visible])
-                    let next = saved.normalized(visible: visible, edit: edit)
-                    #expect(next.visibleColumns(for: visible) == [Array(visible.reversed()), []])
+                    let half = visible.count / 2
+                    let left = Array(visible.reversed().prefix(half)), right = Array(visible.reversed().dropFirst(half))
+                    // The repeated cards in the second column must not be placed twice.
+                    let next = saved.normalized(visible: visible, edit: Arrangement(columns: [left, right + visible]))
+                    #expect(next.visibleColumns(for: visible) == [left, right])
                     #expect(next.columns.joined().count == cards.count)
                     #expect(Set(next.columns.joined()) == Set(cards))
                     #expect(next.normalized(visible: cards) == next)
@@ -87,5 +121,16 @@ struct PopoverCardArrangementTests {
             }
         }
         check([])
+    }
+}
+
+private final class LateSpend: APISpendProvider, @unchecked Sendable {
+    let id = ProviderID.codex
+    let displayName = "OpenAI API"
+    @MainActor var amount: Double?
+
+    func fetchSpend(period: APISpendPeriod) async -> APISpendSnapshot {
+        APISpendSnapshot(providerID: id, displayName: displayName, amount: await amount, currency: "usd",
+                         periodLabel: period.label, capturedAt: Date(), freshness: .live)
     }
 }

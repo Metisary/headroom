@@ -485,9 +485,17 @@ struct PopoverColumnsSizingTests {
         }
     }
 
-    @Test func theManualSplitIgnoresMeasuredHeightUntilReset() async {
-        var savedHeights: [String: Double] = [:]
-        let model = PopoverPlanModel(cap: 640, saveHeights: { values, _ in savedHeights = values })
+    /// Heights belong to the automatic layout. A saved arrangement neither uses nor overwrites
+    /// them, so Reset can plan its first frame from what the last automatic close saved.
+    @Test func aSavedArrangementLeavesTheAutomaticHeightsForReset() async {
+        let accounts = slots(.claude, 10)
+        var saved: [String: Double] = [:]
+        let model = PopoverPlanModel(cap: 640, savedHeights: { _ in saved }, saveHeights: { values, _ in saved = values })
+        model.update(slots: accounts)
+        await measure(model, accounts, height: 90)
+        #expect(model.popoverDidClose() == 2)
+        let automatic = saved
+        #expect(automatic.count == 10)
         let placement = ArrangedPopoverColumns(
             PopoverCardArrangement(columns: [[.provider(.claude), .spend], []]),
             visible: [.provider(.claude), .spend], allowsHorizontalExpansion: true
@@ -495,13 +503,11 @@ struct PopoverColumnsSizingTests {
         model.update(slots: placement.slots, arranged: true)
         await measure(model, placement.slots, height: 990)
         #expect(model.popoverDidClose(arrangement: placement) == 1)
-        #expect(model.plan == nil)
-        #expect(savedHeights == ["card:claude": 990, "spend": 40])
-        let accounts = slots(.claude, 10)
-        let plan = model.drawnPlan(for: accounts, estimatedHeights: {
-            Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, 90) })
-        })
-        #expect(plan.columnCount == 2)
+        #expect(saved == automatic)
+        #expect(model.drawnPlan(for: accounts, estimatedHeights: { [:] }).columnCount == 2)
+        model.update(slots: accounts)
+        model.popoverDidClose()
+        #expect(saved == automatic)
     }
 
     @Test func editorSeedsOneTilePerProviderAndClosingIgnoresAnUnfinishedDrag() throws {

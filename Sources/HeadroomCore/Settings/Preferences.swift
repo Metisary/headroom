@@ -145,10 +145,11 @@ public struct Preferences: @unchecked Sendable { // UserDefaults is thread-safe
     public var popoverCardArrangement: PopoverCardArrangement? {
         get {
             guard let columns = defaults.array(forKey: Key.popoverCardArrangement) as? [[String]] else { return nil }
-            return PopoverCardArrangement(columns: columns.map { $0.compactMap(PopoverCardArrangement.CardID.init(stored:)) })
+            let stored = PopoverCardArrangement(columns: columns.map { $0.compactMap(PopoverCardArrangement.CardID.init(stored:)) })
+            return stored.isEmpty ? nil : stored
         }
         nonmutating set {
-            guard let newValue else {
+            guard let newValue, !newValue.isEmpty else {
                 defaults.removeObject(forKey: Key.popoverCardArrangement)
                 return
             }

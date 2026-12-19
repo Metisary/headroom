@@ -112,8 +112,9 @@ final class PopoverPlanModel {
     ) -> AccountColumnsPlan {
         _ = drawnRevision
         if arranged {
-            // Reset needs account heights again, including on the very first frame.
+            // Reset plans its first frame from the heights the last automatic close saved.
             arranged = false
+            heights = [:]
             hasSeeded = false
             self.layout = nil
             plan = nil
@@ -146,6 +147,8 @@ final class PopoverPlanModel {
     /// they only complete a replan that was waiting on them. Heights arrive from inside layout
     /// (`ColumnItemsStack`), so a replan they complete runs after the pass, not during it.
     func record(_ height: CGFloat, for id: String) {
+        // A saved arrangement needs no heights, so it keeps none.
+        guard !arranged else { return }
         let value = Double(height)
         if let old = heights[id], abs(old - value) <= AccountColumnsPlanner.heightTolerance { return }
         heights[id] = value
@@ -160,11 +163,14 @@ final class PopoverPlanModel {
 
     @discardableResult
     func popoverDidClose(arrangement: ArrangedPopoverColumns? = nil) -> Int {
-        if let arrangement { update(slots: arrangement.slots, arranged: true) }
         generation += 1
+        if let arrangement {
+            update(slots: arrangement.slots, arranged: true)
+            return arrangement.plan.columnCount
+        }
         replanIfNeeded()
         saveHeights(heights, PopoverHeightsKey(layout: layout ?? .standard, format: format))
-        return arrangement?.plan.columnCount ?? Self.drawn(allowsHorizontalExpansion ? plan : nil, for: slots).columnCount
+        return Self.drawn(allowsHorizontalExpansion ? plan : nil, for: slots).columnCount
     }
 
     /// GF2: the first draw takes the heights saved at the last close and plans from them, so the

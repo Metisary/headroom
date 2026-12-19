@@ -315,8 +315,6 @@ struct ProviderCardView: View {
     /// card. Every whole-provider decision (row titles, emails, the menu-bar marker, Stop
     /// Waiting) still reads the full `entries`.
     var fragment: Range<Int>? = nil
-    /// Manual layout measures the outer card, including its heading and any recovery notice.
-    var measuresWholeCard = false
     /// KTD3: reports each column item's content height to the popover's plan, keyed like
     /// `columnSlots`. Nil outside the popover.
     var onMeasureColumnItem: (@Sendable (String, CGFloat) -> Void)? = nil
@@ -406,8 +404,7 @@ struct ProviderCardView: View {
         .environment(\.standardMicroCard, standardMicro)
         .columnItemHeight(
             Self.wholeCardSlotID(providerID),
-            report: measuresWholeCard || !Self.splitsByAccount(entries: entries, presentation: presentation)
-                ? onMeasureColumnItem : nil
+            report: Self.splitsByAccount(entries: entries, presentation: presentation) ? nil : onMeasureColumnItem
         )
         // 13pt pad / 9pt rhythm — one step above the large widget's 10/9 to account
         // for the popover's larger type (walked down from 20/14 → 16/11 → here). The
@@ -607,10 +604,7 @@ struct ProviderCardView: View {
                     )
                 }
                 // R9: a split card's header and notice ride its first fragment only.
-                .columnItemHeight(
-                    Self.capabilityHeaderID(providerID),
-                    report: isMultiAccount && !measuresWholeCard ? onMeasureColumnItem : nil
-                )
+                .columnItemHeight(Self.capabilityHeaderID(providerID), report: isMultiAccount ? onMeasureColumnItem : nil)
             }
             // CA-F1 (POP-12): only when an account is drawn. The stack was emitted for a card
             // whose accounts were all still pending, so the 26pt gap above it left an empty
@@ -622,7 +616,7 @@ struct ProviderCardView: View {
                 // the rest of the 26pt as its own measured inset, as in `multiAccountBody`.
                 ColumnItemsStack(
                     spacing: accountSpacing,
-                    report: measuresWholeCard ? nil : onMeasureColumnItem
+                    report: onMeasureColumnItem
                 ) {
                     ForEach(inFragment(Self.drawnAccounts(entries: entries, presentation: presentation))) { entry in
                         accountSection(
@@ -967,7 +961,7 @@ struct ProviderCardView: View {
             }
             ColumnItemsStack(
                 spacing: accountSpacing,
-                report: measuresWholeCard ? nil : onMeasureColumnItem
+                report: onMeasureColumnItem
             ) {
                 ForEach(drawn, id: \.account.key) { entry in
                     Group {

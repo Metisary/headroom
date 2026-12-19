@@ -126,8 +126,9 @@ public final class UsageStore {
     /// G1A: account-title ink, mirrored the same way `meterStyle` is. The menu bar and
     /// widgets carry no title ink; the phone's display block does (iPhone parity KTD11).
     public private(set) var accountTitleInk: AccountTitleInk
-    /// Popover account layout, mirrored like `accountTitleInk` but Mac-only (KTD8).
+    /// The cards' own arrangement, or nil for the automatic columns. Mac-only.
     public private(set) var popoverCardArrangement: PopoverCardArrangement?
+    /// Popover account layout, mirrored like `accountTitleInk` but Mac-only (KTD8).
     public private(set) var accountLayout: AccountLayout
     public private(set) var expandAccountsHorizontally: Bool
     public private(set) var useEmailAsAccountName: Bool
@@ -685,7 +686,8 @@ public final class UsageStore {
 
     /// Mac only. Edits contain just the tiles that were visible when the editor opened.
     public func setPopoverCardArrangement(_ edit: PopoverCardArrangement?) {
-        let next = edit.map { (popoverCardArrangement ?? $0).normalized(visible: visiblePopoverCards, edit: $0) }
+        let edited = edit.map { (popoverCardArrangement ?? $0).normalized(visible: visiblePopoverCards, edit: $0) }
+        let next = edited?.isEmpty == true ? nil : edited
         guard next != popoverCardArrangement else { return }
         preferences.popoverCardArrangement = next
         popoverCardArrangement = next

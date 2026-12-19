@@ -77,18 +77,32 @@ struct PopoverView: View {
         let _ = BenchCounters.hit("PopoverView")
         // SQ1: a window shorter than the popover clips the card list, never the header.
         PopoverTopPinnedLayout(reportIdealHeight: idealHeightReport) {
-            if let draft = cardEditor.draft {
-                PopoverCardArranger(
-                    draft: draft, metrics: columnMetrics,
-                    onChange: { cardEditor.commit($0) },
-                    onReset: { cardEditor.reset(in: store) },
-                    onDone: { cardEditor.save(in: store) }
-                )
-                .padding(tuning.values.shellMargin)
-                .frame(width: shellWidth(columns: 2))
-            } else {
-                timeline
+            // The surface sits inside the pinned layout, so a short window still shows its corners.
+            ZStack {
+                if let draft = cardEditor.draft {
+                    PopoverCardArranger(
+                        draft: draft, metrics: columnMetrics,
+                        onChange: { cardEditor.commit($0) },
+                        onReset: { cardEditor.reset(in: store) },
+                        onDone: { cardEditor.save(in: store) }
+                    )
+                    .padding(tuning.values.shellMargin)
+                    .frame(width: shellWidth(columns: 2))
+                } else {
+                    timeline
+                }
             }
+            // One clean system surface: Liquid Glass on Tahoe, native material on Sequoia.
+            // Both paths own their full background so no redundant material muddies the host.
+            .modifier(PopoverSurfaceModifier(
+                cornerRadius: tuning.values.shellCornerRadius,
+                settings: surface,
+                forceSolid: forceSolidSurface
+            ))
+            // Capture the popover's hosting window so opening Settings can dismiss it.
+            .background(WindowAccessor(surface: surface, cornerRadius: tuning.values.shellCornerRadius) {
+                configurePopoverWindow($0, from: $1)
+            })
         }
         // Keep the close handler above both branches. Entering Edit removes the live
         // cards, but only closing the window should commit and plan the next open.
@@ -100,17 +114,6 @@ struct PopoverView: View {
         }
         // SQ1 / GF1: each open refits the reused window to the last ideal height.
         .onAppear { if fitsMenuBarWindowHeight { heightFitter.scheduleFit() } }
-        // One clean system surface: Liquid Glass on Tahoe, native material on Sequoia.
-        // Both paths own their full background so no redundant material muddies the host.
-        .modifier(PopoverSurfaceModifier(
-            cornerRadius: tuning.values.shellCornerRadius,
-            settings: surface,
-            forceSolid: forceSolidSurface
-        ))
-        // Capture the popover's hosting window so opening Settings can dismiss it.
-        .background(WindowAccessor(surface: surface, cornerRadius: tuning.values.shellCornerRadius) {
-            configurePopoverWindow($0, from: $1)
-        })
         // G1A: the popover is the only surface with a title-ink choice, so this is the
         // one place it enters the view tree (the Settings specimen sets its own).
         .environment(\.accountTitleInk, store.accountTitleInk)
@@ -497,7 +500,6 @@ struct PopoverView: View {
                         fullRefresh: store.fullRefreshInFlight)
                 },
                 fragment: fragment.accountRange,
-                measuresWholeCard: store.popoverCardArrangement != nil,
                 // `Layout.placeSubviews` is nonisolated but SwiftUI runs layout on the main thread.
                 onMeasureColumnItem: { [columns] id, height in
                     MainActor.assumeIsolated { columns.record(height, for: id) }
@@ -699,6 +701,7 @@ struct PopoverView: View {
             headerButton("pencil", baselineOffset: gearBaselineOffset) {
                 cardEditor.begin(fragments: fragments, in: store)
             }
+            .disabled(fragments.isEmpty)
             .help("Edit Card Layout")
             .accessibilityLabel("Edit Card Layout")
             headerButton("gearshape", baselineOffset: gearBaselineOffset, action: openSettingsDismissingPopover)

@@ -180,7 +180,7 @@ removes the preference and restores the automatic planner. A narrower window wai
 Core `PopoverCardArrangement` stores two lists of card IDs. Keep it Mac-only. Its
 `UsageStore` setter must never call `exportPhoneSyncSnapshot()` or export a widget snapshot.
 A switched-off card keeps its place. A new card joins the shorter visible column, left on a tie.
-`ArrangedPopoverColumns` bypasses the automatic split and measures each whole card once.
+`ArrangedPopoverColumns` bypasses the automatic split and its saved heights, which wait for **Reset**.
 **Scroll vertically** or an empty column shows a single list in column order and preserves the split.
 
 The popover meter style is one global `MeterStyle`, persisted as three independent
