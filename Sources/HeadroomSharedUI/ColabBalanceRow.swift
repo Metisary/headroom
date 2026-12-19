@@ -26,17 +26,22 @@ public struct ColabBalanceRow: View {
     public var dimsLabels: Bool = false
     /// KTD3: the phone's one type unit; the Mac passes 1.
     public var scale: CGFloat = 1
+    /// P3: the meters' shape when the row shares their columns up to the card's edge.
+    public let cardEdgeShape: GaugeShape?
+    private var alignsToCardEdge: Bool { cardEdgeShape != nil }
 
     public init(
         recipe: ColabBalanceRecipe,
         dimmed: Bool = false,
         dimsLabels: Bool = false,
-        scale: CGFloat = 1
+        scale: CGFloat = 1,
+        cardEdgeShape: GaugeShape? = nil
     ) {
         self.recipe = recipe
         self.dimmed = dimmed
         self.dimsLabels = dimsLabels
         self.scale = scale
+        self.cardEdgeShape = cardEdgeShape
     }
 
     @Environment(\.colorScheme) private var scheme
@@ -47,7 +52,7 @@ public struct ColabBalanceRow: View {
     private var resetSize: CGFloat { tuning.resetSize * scale }
     private var percentSize: CGFloat { tuning.percentSize * scale }
     private var percentWeight: Font.Weight { HeadroomTuning.weight(tuning.percentWeight) }
-    private var gap: CGFloat { tuning.meterGap * scale }
+    private var gap: CGFloat { alignsToCardEdge ? MicroRowLayout.gap : tuning.meterGap * scale }
 
     public var body: some View {
         let _ = SharedBenchCounters.hit("ColabBalanceRow")
@@ -59,6 +64,7 @@ public struct ColabBalanceRow: View {
                 // OA1: the same optical leading the meter labels above take, so "Colab" starts
                 // on their x rather than its round C sitting ~2pt in.
                 .widgetOpticalLeading(ColabBalanceText.label, size: labelSize, weight: labelWeight)
+            if alignsToCardEdge { Spacer(minLength: 0) }
             if let countdown = recipe.countdownText {
                 // R3: the meters' countdown recipe (`UsageBarView.resetLabel`), one gap after
                 // the label, so "3d" reads as one column with the meters' countdowns above.
@@ -68,21 +74,20 @@ public struct ColabBalanceRow: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Spacer(minLength: gap)
+            if !alignsToCardEdge { Spacer(minLength: gap) }
             HStack(alignment: .firstTextBaseline, spacing: MeterSuffixColumn.gap * scale) {
                 Text(recipe.numberText)
                     .font(.system(size: percentSize, weight: percentWeight).monospacedDigit())
                     .foregroundStyle(dimmed || dimsLabels ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                MeterSuffixLabel(term: "", isVisible: false, scale: scale)
-                    .overlay(alignment: .leading) {
-                        Text(ColabBalanceText.term)
-                            .font(.system(size: MeterSuffixColumn.size * scale))
-                            .foregroundStyle(ProviderStyle.tertiaryText(scheme: scheme))
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
+                if alignsToCardEdge {
+                    units
+                } else {
+                    MeterSuffixLabel(term: "", isVisible: false, scale: scale)
+                        .overlay(alignment: .leading) { units }
+                }
             }
             .fixedSize()
+            .frame(minWidth: cardEdgeShape.map(MicroRowLayout.valueWidth(for:)), alignment: .trailing)
         }
         // R4: the refill and carry-over, plus Colab's running report while live. Without
         // either the line keeps #286's explanation of why it has no meter.
@@ -92,6 +97,14 @@ public struct ColabBalanceRow: View {
     }
 
     /// U8: a remembered row's label takes the dimmed numeral's ink, as a meter's does.
+    private var units: some View {
+        Text(ColabBalanceText.term)
+            .font(.system(size: MeterSuffixColumn.size * scale))
+            .foregroundStyle(ProviderStyle.tertiaryText(scheme: scheme))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
     private var labelInk: AnyShapeStyle {
         dimsLabels ? AnyShapeStyle(.secondary) : AnyShapeStyle(ProviderStyle.meterLabelInk(scheme: scheme))
     }

@@ -14,8 +14,13 @@ public struct SkeletonMeter: View {
     /// U8 (KTD3): the phone's one type unit; the placeholder reserves the scaled row it
     /// stands in for. The Mac passes 1.
     public var scale: CGFloat = 1
+    public let standardMicro: Bool
 
-    public init(labelWidth: CGFloat, valueWidth: CGFloat, format: GaugeFormat, scale: CGFloat = 1) {
+    public init(
+        labelWidth: CGFloat, valueWidth: CGFloat, format: GaugeFormat,
+        scale: CGFloat = 1, standardMicro: Bool = false
+    ) {
+        self.standardMicro = standardMicro
         self.labelWidth = labelWidth
         self.valueWidth = valueWidth
         self.format = format
@@ -32,16 +37,17 @@ public struct SkeletonMeter: View {
                 Capsule().fill(track).frame(height: MeterGeometry.fullTrackHeight * scale)
             }
         case .micro:
-            HStack {
+            HStack(spacing: standardMicro ? MicroRowLayout.gap : nil) {
                 skeletonLabel
                 Spacer(minLength: 6 * scale)
                 Capsule()
                     .fill(track)
                     .frame(
-                        width: MeterGeometry.microChipWidth * scale,
+                        width: standardMicro ? MicroRowLayout.gaugeWidth : MeterGeometry.microChipWidth * scale,
                         height: MeterGeometry.microChipHeight * scale
                     )
                 skeletonValue
+                    .frame(width: standardMicro ? MicroRowLayout.percentWidth : nil, alignment: .trailing)
             }
         }
     }

@@ -325,6 +325,9 @@ enum SetupCardMetrics {
 
     /// Where a setup card's title text starts: its 20pt mark plus the 6pt gap.
     static let titleTextInset: CGFloat = 26
+
+    /// P3: the title under a Standard Micro identity row, at the meter labels' size.
+    static let nestedTitleSize: CGFloat = 13
 }
 
 /// CA-P3 (UX-03): a setup card's "Last read 3 hr ago" chip, on the title line beside the
@@ -357,13 +360,11 @@ struct ClaudeConnectCard: View {
     var body: some View {
         let dark = scheme == .dark
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .claude, size: 20)
+            GuidedSetupTitle(providerID: .claude) {
                 // R2C6: one title in both branches. The card used to say "Sign in to Claude"
                 // for a login and "Connect Claude" for a workspace approval — two verbs for
                 // the same guided handoff, in the same card, on the same run.
                 Text(ProviderSignInCopy.cardTitle(for: .claude))
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
             }
             // CA-P9 (COPY-05): the program is Claude Code, named the way Core names it.
@@ -563,8 +564,7 @@ struct ClaudeWaitingCard: View {
     var body: some View {
         let dark = scheme == .dark
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .claude, size: 20)
+            GuidedSetupTitle(providerID: .claude) {
                 if content.showsProgress {
                     let loading = content.loadingMotion(reduceMotion: reduceMotion)
                     // R7: a persistent vessel occupies the old title indicator's slot.
@@ -572,7 +572,6 @@ struct ClaudeWaitingCard: View {
                                       motion: loading.motion, width: 10, height: 16, columns: 4, rows: 8)
                 }
                 Text(content.title)
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
                     .fixedSize(horizontal: false, vertical: true)
             }

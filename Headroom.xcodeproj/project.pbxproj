@@ -554,6 +554,7 @@
 		B9A878870C1C3582F1BBFB7D /* CompanionPhoneSnapshotSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234C84CD80D9C60D9F90CABF /* CompanionPhoneSnapshotSource.swift */; };
 		BA3072EDE1B23A6F7E100BB7 /* AccountRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F81B2B4E053B23EBFA0DBCD /* AccountRegistry.swift */; };
 		BAA0B4FCCEB2537768033FC5 /* BrandIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 32391FD1576132EBDE6FD4D3 /* BrandIcons.xcassets */; };
+		BB6E59C579C989ECC7A19A0F /* StandardCardRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FC0E3E9764A533E901B985 /* StandardCardRecipe.swift */; };
 		BB938FF01ED9B897FE87CA07 /* AccountColumnsPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7493B61EA41DC37041196C73 /* AccountColumnsPlan.swift */; };
 		BBA4810865B29C46A518F02E /* InAppDisplayTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F01DBC9403CF9C5E718EEC /* InAppDisplayTile.swift */; };
 		BBF76C4A903C0E4733388C5F /* IdentityRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137A0387F87A7EB3FE66ED83 /* IdentityRow.swift */; };
@@ -1138,6 +1139,7 @@
 		C12CBFA7FEC91C71F1F13E4A /* CredentialModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialModels.swift; sourceTree = "<group>"; };
 		C164E052923C8290A6B7C208 /* DemoLaunchTokenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLaunchTokenTests.swift; sourceTree = "<group>"; };
 		C1D60E69FE155394DE9BF8B2 /* CopilotUsageLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopilotUsageLedger.swift; sourceTree = "<group>"; };
+		C1FC0E3E9764A533E901B985 /* StandardCardRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardCardRecipe.swift; sourceTree = "<group>"; };
 		C21C54F0CE85AEC7C48005B1 /* vessel-app-icon.svg */ = {isa = PBXFileReference; path = "vessel-app-icon.svg"; sourceTree = "<group>"; };
 		C264BB97758E6C201EA36563 /* CopilotConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopilotConnection.swift; sourceTree = "<group>"; };
 		C40B2D2A8F7E2BCA4823C279 /* SetupSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupSessionCoordinator.swift; sourceTree = "<group>"; };
@@ -1415,6 +1417,7 @@
 				7F2F9184D275740BACC82442 /* SetupMotion.swift */,
 				C40B2D2A8F7E2BCA4823C279 /* SetupSessionCoordinator.swift */,
 				421EBD8CA908233D4F707159 /* SetupWaitingPhase.swift */,
+				C1FC0E3E9764A533E901B985 /* StandardCardRecipe.swift */,
 				0CE3E0A64B321BCD7FDD13A6 /* UsageContinuityCache.swift */,
 				316B9C4940604D925421AD2A /* UsageStore.swift */,
 				60D87E3D808109BDDEF624C7 /* UsageStoreAccountLifecycle.swift */,
@@ -2455,6 +2458,7 @@
 				C86BB4BF2961A5AFC310AA84 /* SetupSessionCoordinator.swift in Sources */,
 				4F4BE64BFDC85F0178EB29B1 /* SetupWaitingPhase.swift in Sources */,
 				0932D0A2D16DFA3CF38F17D8 /* SignOutRecord.swift in Sources */,
+				BB6E59C579C989ECC7A19A0F /* StandardCardRecipe.swift in Sources */,
 				ED9339050298F2226181BF2F /* StdioChildProcess.swift in Sources */,
 				7861BA599E5D955771C8BF5E /* SyncedWidgetSnapshotModels.swift in Sources */,
 				2FCFD17DB04B8D56CF85068B /* TailscaleCLI.swift in Sources */,

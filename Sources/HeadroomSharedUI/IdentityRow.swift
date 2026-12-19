@@ -16,6 +16,8 @@ import HeadroomCore
 public struct IdentityRow<Mark: View, Accessory: View>: View {
     public let providerID: ProviderID
     public let title: String
+    public let secondaryTitle: String?
+    public let alignsToCardEdge: Bool
     public let planLabel: String?
     /// L5D: the provider's main row when it has two or more accounts. It drives the
     /// "Main account" tooltip line and VoiceOver phrase, never the glyph.
@@ -80,6 +82,8 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         isRevealing: Bool = false,
         lastReadLabel: String? = nil,
         staleReadAge: IdentityRowReadAge? = nil,
+        secondaryTitle: String? = nil,
+        alignsToCardEdge: Bool = false,
         scale: CGFloat = 1,
         onTruncatedTitle: ((String) -> Void)? = nil,
         onPlanCapsuleTap: (() -> Void)? = nil,
@@ -90,6 +94,8 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
     ) {
         self.providerID = providerID
         self.title = title
+        self.secondaryTitle = secondaryTitle
+        self.alignsToCardEdge = alignsToCardEdge
         self.planLabel = planLabel
         self.isMenuBarAccount = isMenuBarAccount
         self.isStale = isStale
@@ -112,6 +118,8 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         self.accessory = accessory
     }
 
+    @Environment(\.accountTitleInk) private var accountInk
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.headroomTuning) private var tuning
     /// PB11: whether the tail truncation actually bit. Measured, not guessed — SwiftUI has
@@ -138,12 +146,21 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         HStack(spacing: tuning.markGap * scale) {
             if showsMark {
                 mark(markSlot)
-            } else {
+            } else if !alignsToCardEdge {
                 // R2C22: the slot stays reserved, so a nested row's title lands on the same
                 // axis as the header row's above it.
                 Color.clear.frame(width: markSlot, height: markSlot)
             }
             titleView
+            if let secondaryTitle {
+                Text(secondaryTitle)
+                    .font(.callout)
+                    .foregroundStyle(ProviderStyle.secondaryText(scheme: scheme))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(secondaryTitle)
+                    .accessibilityHidden(true)
+            }
             if hasPlanCapsule {
                 // 1C: the capsule and the chips after it are one run, so a hover-opened
                 // capsule can open over the chips instead of pushing the name into "…".
@@ -182,7 +199,7 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
             }
         }
         // L4B: trailing controls stop level with the meter rows below them.
-        .padding(.trailing, IdentityRowMetrics.contentTrailingInset * scale)
+        .padding(.trailing, alignsToCardEdge ? 0 : IdentityRowMetrics.contentTrailingInset * scale)
         .modifier(IdentityRowAccessibility(
             containsControls: containsControls,
             label: accessibilityIdentity(email: email),
@@ -343,7 +360,8 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         Text(title)
             .font(.system(size: tuning.titleSize * scale, weight: titleWeight))
             .kerning(tuning.titleKerning * scale)
-            .accountTitleInk(for: providerID)
+            .foregroundStyle(alignsToCardEdge && showsMark && accountInk == .neutral
+                ? Color.primary : ProviderStyle.accountTitleInk(for: providerID, ink: accountInk, scheme: scheme))
             .lineLimit(1)
             .truncationMode(.tail)
             // PB11: measured on the Text itself, before the optical pull-back, so the
@@ -367,7 +385,7 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         }
         // U8: in a containing row the title is the row's element — its name as the label and
         // the rest of the identity phrase (plan, Stale, banked resets) as its value.
-        .accessibilityLabel(title)
+        .accessibilityLabel(spokenTitle)
         .accessibilityValue(containsControls ? accessibilityDetail(email: normalizedEmail) : "")
         .accessibilityIdentifier(controlIdentifier("title"))
         // OA1: "Personal" and "Work" carry side bearings 0.66pt apart at this size, so
@@ -469,9 +487,14 @@ public struct IdentityRow<Mark: View, Accessory: View>: View {
         )
     }
 
+    private var spokenTitle: String {
+        guard let secondaryTitle, secondaryTitle != normalizedEmail else { return title }
+        return "\(title), \(secondaryTitle)"
+    }
+
     private func accessibilityIdentity(email: String?) -> String {
         IdentityRowText.accessibilityParts(
-            title: title,
+            title: spokenTitle,
             planDisplayName: planDisplayName,
             isMenuBarAccount: isMenuBarAccount,
             isStale: isStale,

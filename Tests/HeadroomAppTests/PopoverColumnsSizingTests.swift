@@ -15,7 +15,10 @@ struct PopoverColumnsSizingTests {
     // MARK: Plan model
 
     private func slots(_ provider: ProviderID, _ count: Int) -> [PopoverColumnSlot] {
-        (0..<count).map { PopoverColumnSlot(id: "\(provider.raw)/\($0)", providerID: provider) }
+        (0..<count).map {
+            PopoverColumnSlot(id: "\(provider.raw)/\($0)", providerID: provider,
+                              fragmentHeader: count > 1 ? PopoverHeightEstimate.standardHeader : 0)
+        }
     }
 
     private func measure(_ model: PopoverPlanModel, _ slots: [PopoverColumnSlot], height: CGFloat) async {
@@ -91,17 +94,18 @@ struct PopoverColumnsSizingTests {
         #expect(model.plan?.columnCount == 2)
     }
 
-    /// The estimate reproduces the heights the popover drew in the 2026-11-25 renders.
+    /// The estimate follows the row pitch of each layout and format.
     @Test func theEstimateMatchesMeasuredSectionHeights() {
         let micro = (1...4).map { PopoverHeightEstimate.account(windows: $0, layout: .standard, format: .micro) }
-        #expect(micro == [44, 75, 106, 137])
+        #expect(micro == [40, 65, 90, 115])
+        #expect(PopoverHeightEstimate.spend(providers: 2, layout: .standard, format: .micro) == 68)
+        #expect(PopoverHeightEstimate.spend(providers: 2, layout: .standard, format: .full) == 51)
         let full = (1...4).map { PopoverHeightEstimate.account(windows: $0, layout: .standard, format: .full) }
         #expect(full == [59, 107, 155, 203])
         #expect(PopoverHeightEstimate.account(windows: 0, layout: .standard, format: .micro) == 51)
         #expect(PopoverHeightEstimate.account(windows: 3, layout: .compact, format: .micro) == 26)
         #expect(PopoverHeightEstimate.account(windows: 0, layout: .compact, format: .micro) == 73)
-        #expect(PopoverHeightEstimate.spend(providers: 2, layout: .standard) == 51)
-        #expect(PopoverHeightEstimate.spend(providers: 2, layout: .compact) == 82)
+        #expect(PopoverHeightEstimate.spend(providers: 2, layout: .compact, format: .micro) == 82)
     }
 
     @Test func closingSavesTheHeightsForTheLayoutAndFormatItDrew() async {
@@ -211,17 +215,35 @@ struct PopoverColumnsSizingTests {
         #expect(model.plan?.columnCount == 1)
     }
 
-    /// 13 rows of 26pt: Standard's 26pt gap stacks 13·26 + 12·26 + 26 = 676 (past the cap),
-    /// Compact's 4pt gap 13·26 + 12·4 + 26 = 412.
-    @Test func compactPlansWithItsOwnAccountGap() async {
+    /// At the same row height, Standard Micro needs 468 + 119 + 25 + 26 = 638pt.
+    /// Compact needs 468 + 68 + 26 + 26 = 588pt, over a row clear of the 630pt cap.
+    @Test func aFormatChangeReplansOnTheNextOpen() async {
         let model = PopoverPlanModel(cap: 640)
-        let all = slots(.claude, 13)
+        let all = slots(.claude, 7) + slots(.codex, 1)
+        _ = model.drawnPlan(for: all, format: .micro)
+        model.setFormat(.micro)
+        model.update(slots: all)
+        await measure(model, all, height: 30)
+        model.popoverDidClose()
+        #expect(model.plan?.columnCount == 1)
+
+        _ = model.drawnPlan(for: all, format: .full)
+        model.setFormat(.full)
+        await measure(model, all, height: 107)
+        #expect(model.plan?.columnCount == 2)
+    }
+
+    @Test func compactPlansWithItsOwnAccountGap() async {
+        let model = PopoverPlanModel(cap: 630)
+        let all = slots(.claude, 18)
         model.setLayout(.standard)
         model.update(slots: all)
         await measure(model, all, height: 26)
         #expect(model.plan?.columnCount == 2)
         model.setLayout(.compact)
-        await measure(model, all, height: 26)
+        model.update(slots: all.map {
+            PopoverColumnSlot(id: $0.id, providerID: $0.providerID, fragmentHeader: CompactCardHeader.height)
+        })
         model.popoverDidClose()
         #expect(model.plan?.columnCount == 1)
     }
@@ -229,17 +251,17 @@ struct PopoverColumnsSizingTests {
     @Test func aCapabilityHeaderIsFoldedIntoTheProvidersFirstItem() async {
         let model = PopoverPlanModel(cap: 640)
         let claude = [
-            PopoverColumnSlot(id: "claude/0", providerID: .claude, headerID: "header:claude"),
-            PopoverColumnSlot(id: "claude/1", providerID: .claude),
+            PopoverColumnSlot(id: "claude/0", providerID: .claude, headerID: "header:claude", fragmentHeader: 25),
+            PopoverColumnSlot(id: "claude/1", providerID: .claude, fragmentHeader: 25),
         ]
         model.update(slots: claude)
         await measure(model, claude, height: 74)
         #expect(model.plan == nil)
         model.record(400, for: "header:claude")
         await afterLayout()
-        // 13 + (400 + 26 + 74) + 26 + 74 + 13 = 626: still under the cap.
+        // 13 + 25 + (400 + 7 + 74) + 7 + 74 + 13 = 613: still under the cap.
         #expect(model.plan?.columnCount == 1)
-        model.record(420, for: "header:claude")
+        model.record(440, for: "header:claude")
         await afterLayout()
         model.popoverDidClose()
         #expect(model.plan?.columnCount == 2)
@@ -264,8 +286,7 @@ struct PopoverColumnsSizingTests {
     }
 
     /// Kyle, 2026-10-13: a Compact card repeats its column header in each column, so a split
-    /// card's slots carry the header for the planner; Standard and a card with no Compact row
-    /// carry none.
+    /// card's slots carry the header for the planner. Standard Micro repeats its own heading.
     @Test func compactCardSlotsCarryTheirRepeatedHeader() {
         let compact = ProviderCardView.columnSlots(
             providerID: .claude, entries: entries(.claude, 3), capabilityStatus: nil, accountLayout: .compact
@@ -274,7 +295,7 @@ struct PopoverColumnsSizingTests {
         let standard = ProviderCardView.columnSlots(
             providerID: .claude, entries: entries(.claude, 3), capabilityStatus: nil, accountLayout: .standard
         )
-        #expect(standard.allSatisfy { $0.fragmentHeader == 0 })
+        #expect(standard.allSatisfy { $0.fragmentHeader == 25 })
     }
 
     @Test func compactColumnsFollowTheAccountShowingTheMostWindows() {
@@ -563,6 +584,37 @@ struct PopoverColumnsSizingTests {
         #expect(hosted.size.width == 384)
         let scroll = try! #require(hosted.scroll)
         #expect(scroll.content <= scroll.viewport + 0.5)
+    }
+
+    @Test func standardAccountsExpandAndCollapseInTheSameOpenPopover() async throws {
+        let now = Date()
+        let accounts: [ProviderAccount] = [
+            .builtIn(for: .codex),
+            ProviderAccount(id: AccountID("work"), providerID: .codex, label: "Account 2"),
+        ]
+        let windows = [
+            UsageWindow(kind: .weekly, utilization: 64, resetsAt: now.addingTimeInterval(86_400)),
+            UsageWindow(kind: .other("Spark"), utilization: 0, resetsAt: now.addingTimeInterval(3_600)),
+        ]
+        let snapshot = UsageSnapshot(providerID: .codex, windows: windows, planLabel: "Pro",
+                                     capturedAt: now, freshness: .live)
+        let store = await store(accounts.map { account in
+            (account, DemoUsageProvider(id: .codex, displayName: "Codex", snapshot: snapshot, accountID: account.id))
+        })
+        store.setShowCodexSparkCountersInApp(false)
+        let hosted = await host(store)
+        defer { hosted.teardown() }
+        let collapsed = try #require(hosted.scroll?.content)
+        store.setShowCodexSparkCountersInApp(true)
+        await hosted.settle(turns: 120)
+        let expanded = try #require(hosted.scroll?.content)
+        // Each row gains both a title and a second meter, not just the extra meter.
+        #expect(expanded - collapsed > 80)
+        store.setShowCodexSparkCountersInApp(false)
+        await hosted.settle(turns: 120)
+        let restored = try #require(hosted.scroll?.content)
+        #expect(abs(restored - collapsed) < 1)
+        #expect(hosted.size.width == 384)
     }
 
     @Test func sevenClaudeAndOneCodexTakeTwoColumnsWithoutScrolling() async {

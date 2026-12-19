@@ -30,27 +30,26 @@ struct APISpendSectionView: View {
 
     var body: some View {
         let _ = BenchCounters.hit("APISpendSectionView")
-        let models = rowModels()
-        if !models.isEmpty {
+        let order = store.apiSpendProviderOrder
+        if !order.isEmpty {
+            let period = store.apiSpendPeriod.displayLabel(now: now)
+            let models = order.map { rowModel(for: $0, periodLabel: period) }
+            let standardMicro = store.accountLayout == .standard && store.meterStyle.format == .micro
             // Measured once per pass, not once per row: every row reads it (2026-10-03 perf bench).
             let amountWidth = APISpendRowMetrics.amountColumnWidth(for: models.compactMap(\.amount))
-            // S5A: no eyebrow and no divider. The card now speaks the provider cards'
-            // language — identity rows on the shared content axis, chunked by the same 22pt
-            // gap the account sections use, inside the byte-identical tile.
             VStack(alignment: .leading, spacing: 0) {
                 if store.accountLayout == .compact {
-                    compactBody(models)
+                    compactBody(models, period: period)
                 } else {
-                    // CMM7 (Kyle, 2026-09-10): the spend card takes the usage cards' rhythm, on
-                    // the same 13pt padding and the same identity-row recipe.
-                    // SP1 (Kyle, 2026-09-24): 26 is the gap between two account *blocks*. Two
-                    // one-line rows 26 apart pitched 44pt against the meter rows' 31 and read as
-                    // pinned to the card's top and bottom edges. Bare rows now sit one padding
-                    // apart, so the card is evenly spaced; a row carrying a status sentence is a
-                    // block again and keeps the account gap.
-                    VStack(alignment: .leading, spacing: Self.rowGap(for: models)) {
+                    let heading = standardMicro
+                        ? StandardCardRecipe.spendHeading(kinds: models.map(\.snapshot.kind), period: period)
+                        : nil
+                    if let heading {
+                        StandardProviderHeading(providerID: nil, heading: heading)
+                    }
+                    VStack(alignment: .leading, spacing: Self.rowGap(for: models, standardMicro: standardMicro)) {
                         ForEach(models) { model in
-                            spendRow(model, amountWidth: amountWidth)
+                            spendRow(model, amountWidth: amountWidth, heading: heading)
                         }
                     }
                 }
@@ -63,11 +62,10 @@ struct APISpendSectionView: View {
         }
     }
 
-    /// SP1: the card's 13pt padding between bare one-line rows; the accounts' 26pt block gap
-    /// once any row carries a status sentence under it.
-    private static func rowGap(for models: [SpendRowModel]) -> CGFloat {
+    /// Match the Micro pitch for plain amounts. A status sentence still needs a block gap.
+    private static func rowGap(for models: [SpendRowModel], standardMicro: Bool) -> CGFloat {
         let hasSentence = models.contains { $0.snapshot.freshness != .live && $0.status.message != nil }
-        return hasSentence ? 26 : 13
+        return hasSentence ? 26 : (standardMicro ? PopoverHeightEstimate.microGap : 13)
     }
 
     // MARK: - Compact (CA-P11)
@@ -77,10 +75,10 @@ struct APISpendSectionView: View {
     /// with its amount at the Compact cells' size, flush on the card's 13pt edge where the
     /// compact numerals above it end. In Standard the amounts sat 26pt inside that edge, so
     /// adjacent cards put their figures on two columns.
-    private func compactBody(_ models: [SpendRowModel]) -> some View {
+    private func compactBody(_ models: [SpendRowModel], period: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CompactSpendHeader(trailingLabel: CompactSpendLayout.headerTrailingLabel(
-                periodLabel: store.apiSpendPeriod.displayLabel(now: now),
+                periodLabel: period,
                 kinds: models.map(\.snapshot.kind)
             ))
             VStack(alignment: .leading, spacing: CompactAccountRow.rowGap) {
@@ -205,15 +203,6 @@ struct APISpendSectionView: View {
         var showsCTA: Bool { status.showsCTA(hasAmount: amount != nil) }
     }
 
-    /// The period label is the same for every row, and formatting it is a date format, so it
-    /// is resolved once per pass here rather than inside each row (2026-10-03 perf bench).
-    private func rowModels() -> [SpendRowModel] {
-        let order = store.apiSpendProviderOrder
-        guard !order.isEmpty else { return [] }
-        let periodLabel = store.apiSpendPeriod.displayLabel(now: now)
-        return order.map { rowModel(for: $0, periodLabel: periodLabel) }
-    }
-
     private func rowModel(for id: ProviderID, periodLabel: String) -> SpendRowModel {
         let snapshot = store.apiSpendSnapshot(for: id)
         let identity = APISpendPresentation.popoverIdentity(displayName: snapshot.displayName)
@@ -247,7 +236,7 @@ struct APISpendSectionView: View {
 
     /// U3: the row itself is the shared `APISpendRow`. The Mac keeps what is Mac-only: the
     /// logo, the waiting line that observes spend activity, and the hover top-up on the amount.
-    private func spendRow(_ model: SpendRowModel, amountWidth: CGFloat) -> some View {
+    private func spendRow(_ model: SpendRowModel, amountWidth: CGFloat, heading: StandardCardRecipe.Heading?) -> some View {
         let snapshot = model.snapshot
         return APISpendRow(
             snapshot: snapshot,
@@ -256,6 +245,8 @@ struct APISpendSectionView: View {
             contextLabel: model.contextLabel,
             amount: model.amount,
             amountColumnWidth: amountWidth,
+            trailingInset: heading == nil ? IdentityRowMetrics.contentTrailingInset : 0,
+            showsContext: heading?.secondary != model.contextLabel,
             amountDecoration: SpendTopUpReveal(
                 glyph: topUpGlyph(model, revealed: hoveredTopUp == snapshot.providerID),
                 glyphSpan: Self.topUpGlyphSpan,
@@ -424,7 +415,7 @@ private struct CompactSpendHeader: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: IdentityRowMetrics.spacing) {
-                Text("API spend")
+                Text(StandardCardRecipe.spendTitle)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Text(trailingLabel)

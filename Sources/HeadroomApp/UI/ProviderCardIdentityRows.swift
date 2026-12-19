@@ -82,6 +82,8 @@ extension IdentityRow where Mark == ProviderLogoView, Accessory == IdentityLoadi
         isRevealing: Bool = false,
         lastReadLabel: String? = nil,
         staleReadAge: IdentityRowReadAge? = nil,
+        secondaryTitle: String? = nil,
+        alignsToCardEdge: Bool = false,
         loadingAccessory: (() -> AccountLoadingState)? = nil
     ) {
         self.init(
@@ -100,6 +102,8 @@ extension IdentityRow where Mark == ProviderLogoView, Accessory == IdentityLoadi
             isRevealing: isRevealing,
             lastReadLabel: lastReadLabel,
             staleReadAge: staleReadAge,
+            secondaryTitle: secondaryTitle,
+            alignsToCardEdge: alignsToCardEdge,
             mark: { ProviderLogoView(providerID: providerID, size: $0) },
             accessory: { IdentityLoadingAccessory(readLoading: loadingAccessory) }
         )
@@ -253,6 +257,62 @@ struct UsageLimitSentenceView: View {
     }
 }
 
+struct StandardProviderHeading: View {
+    let providerID: ProviderID?
+    let heading: StandardCardRecipe.Heading
+    var percentageMode: UsagePercentageMode = .remaining
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.headroomTuning) private var tuning
+    @Environment(\.accountTitleInk) private var accountInk
+
+    var body: some View {
+        HStack(spacing: IdentityRowMetrics.spacing) {
+            if let providerID {
+                ProviderLogoView(providerID: providerID, size: IdentityRowMetrics.markSlotWidth)
+            }
+            Text(heading.title)
+                .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold))
+                .kerning(tuning.titleKerning)
+                .foregroundStyle(titleInk)
+                .fixedSize()
+            if let secondary = heading.secondary {
+                Text(secondary)
+                    .font(.callout)
+                    .foregroundStyle(ProviderStyle.secondaryText(scheme: scheme))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if let percentage = heading.percentage {
+                Text("\(percentage)%")
+                    .font(.system(size: IdentityRowMetrics.titleSize, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(percentageInk)
+                    .fixedSize()
+                    .contentTransition(HeadroomMotion.numericText(value: Double(percentage), reduceMotion: reduceMotion))
+                    .animation(HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
+                               value: percentage)
+            }
+        }
+        .frame(height: PopoverHeightEstimate.standardHeader, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(heading.spoken(percentageMode))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The lone account's card title uses the same rule (`IdentityRow.titleText`).
+    private var titleInk: Color {
+        guard let providerID, accountInk == .brand else { return .primary }
+        return ProviderStyle.accountTitleInk(for: providerID, ink: .brand, scheme: scheme)
+    }
+
+    /// The meter numerals' rule: only a live critical figure takes a colour.
+    private var percentageInk: AnyShapeStyle {
+        if heading.isDimmed { return AnyShapeStyle(.secondary) }
+        return heading.severity == .critical
+            ? AnyShapeStyle(ProviderStyle.criticalText(scheme: scheme)) : AnyShapeStyle(.primary)
+    }
+}
+
 // MARK: - Account section (multi-account rows)
 
 /// One account's section inside a multi-account provider card. The round-6 unified identity
@@ -279,6 +339,8 @@ struct AccountSectionView: View {
     let onRetry: () -> Void
     /// R2C22: false for the account rows nested under a capability card's own provider row.
     var showsMark: Bool = true
+    var standardMicro = false
+    var collapsed = false
     var claimBankedResetReveal: ((AccountKey, Int?) -> Bool)? = nil
     var readLoading: () -> AccountLoadingState = { .init() }
 
@@ -306,7 +368,7 @@ struct AccountSectionView: View {
         // `providerCardSessionKey` — the raw state's retry counter must not restage anything.
         let sessionKey = providerCardSessionKey(setupState)
         let kind = kindPresentation
-        // G3/R4A: the identity binds to its meters; the 26pt inter-section gap in
+        // G3/R4A: the identity binds to its meters; the inter-section gap in
         // `multiAccountBody` does the separating (proximity, not chrome). The whole section
         // is one VoiceOver container so the rotor can jump account-to-account instead of the
         // meters floating free of their identity row.
@@ -317,7 +379,48 @@ struct AccountSectionView: View {
         // group; inside it the title sits a touch tighter than the row step, not half of it.
         // Kyle picked the values off the side-by-side mock: 4 over meters (≈14pt ink), 6 over
         // a sign-in sentence (≈12.5pt ink, the pre-round value).
-        return VStack(alignment: .leading, spacing: identityToContentGap) {
+        return Group {
+            if collapsed, let window = snapshot.windows.first {
+                singleLine(window, kind: kind)
+                    .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
+            } else {
+                expandedSection(kind, setupState: setupState, sessionKey: sessionKey)
+                    .transition(HeadroomMotion.fade(HeadroomMotion.valueSpring, reduceMotion: reduceMotion))
+            }
+        }
+        .animation(
+            HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
+            value: collapsed
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(identityTitle) account")
+        .animation(
+            HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
+            value: snapshot.freshness
+        )
+        .animation(
+            HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
+            value: sessionKey
+        )
+        .onChange(of: snapshot.freshness) {
+            evaluateConnectedPayoff()
+            evaluateBankedResetReveal()
+        }
+        .onChange(of: snapshot.bankedResets) { evaluateBankedResetReveal() }
+        .onAppear {
+            evaluateConnectedPayoff()
+            evaluateBankedResetReveal()
+            SetupSessions.announceFailureIfNeeded(for: account)
+        }
+        .onChange(of: setupState) {
+            SetupSessions.announceFailureIfNeeded(for: account)
+        }
+    }
+
+    private func expandedSection(
+        _ kind: AccountRowKindPresentation, setupState: SetupSessionState, sessionKey: SetupSessionState
+    ) -> some View {
+        VStack(alignment: .leading, spacing: identityToContentGap) {
             identityRow(kind)
             // M4A/S2A: the innermost scope around the switching body, so the crossfade —
             // not the section's height change — is what this animation drives. The wrapper
@@ -349,7 +452,7 @@ struct AccountSectionView: View {
                 // above them keep rather than running on to the card's own padding.
                 CardActionRow(
                     topPadding: 10,
-                    trailingInset: IdentityRowMetrics.contentTrailingInset
+                    trailingInset: standardMicro ? 0 : IdentityRowMetrics.contentTrailingInset
                 ) {
                     StopWaitingButton(account: account, style: .chip(.small), onRemoveAccount: onRemoveAccount)
                 }
@@ -358,33 +461,72 @@ struct AccountSectionView: View {
                 .transition(HeadroomMotion.fade(HeadroomMotion.settle, reduceMotion: reduceMotion))
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(identityTitle) account")
-        // M4A/S2A: the section's own geometry — its height inside the 26pt account stack —
-        // is travel, so Reduce Motion snaps it while the body above still crossfades.
-        .animation(
-            HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
-            value: snapshot.freshness
-        )
-        // R2M1: the movement half of the session scope — the section's height inside the
-        // account stack when a waiting block replaces a taller sign-in block.
-        .animation(
-            HeadroomMotion.resolved(HeadroomMotion.valueSpring, .movement, reduceMotion: reduceMotion),
-            value: sessionKey
-        )
-        .onChange(of: snapshot.freshness) {
-            evaluateConnectedPayoff()
-            evaluateBankedResetReveal()
+    }
+
+    private var singleLineName: some View {
+        let name = StandardCardRecipe.singleLineName(
+            for: account, title: identityTitle, email: identityEmail, showsEmail: showsPersistentEmail)
+        return HStack(spacing: IdentityRowMetrics.spacing) {
+            Text(name.title)
+                .font(.system(size: tuning.labelSize, weight: .medium))
+                .accountTitleInk(for: account.providerID)
+                .layoutPriority(1)
+            if let secondary = name.secondary {
+                Text(secondary)
+                    .font(.system(size: tuning.resetSize))
+                    .foregroundStyle(.secondary)
+            }
         }
-        .onChange(of: snapshot.bankedResets) { evaluateBankedResetReveal() }
-        .onAppear {
-            evaluateConnectedPayoff()
-            evaluateBankedResetReveal()
-            SetupSessions.announceFailureIfNeeded(for: account)
+        .lineLimit(1)
+        .truncationMode(.middle)
+    }
+
+    private func singleLine(_ window: UsageWindow, kind: AccountRowKindPresentation) -> some View {
+        let dimmed = kind.dimsWholeRow || kind.isStale
+        let age = entry.lastReadAt ?? snapshot.capturedAt
+        let readLabel = kind.lastReadLabel ?? Countdown.staleReadLabel(capturedAt: age, now: now)
+        let plan = PlanLabelPresentation.displayName(snapshot.planLabel, provider: account.providerID)
+        return HStack(spacing: IdentityRowMetrics.spacing) {
+            // Two logins often differ only in their email, so the plan gives way before the name does.
+            ViewThatFits(in: .horizontal) {
+                if let plan {
+                    HStack(spacing: IdentityRowMetrics.spacing) {
+                        singleLineName
+                        PlanCapsule(planDisplayName: plan, bankedResets: nil, isCritical: false, isRevealing: false)
+                    }
+                }
+                singleLineName
+            }
+            .layoutPriority(1)
+            .help([identityTitle, identityEmail, plan, isMenuBarAccount ? IdentityRowText.mainAccountHelp : nil]
+                .compactMap { $0 }.joined(separator: "\n"))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(IdentityRowText.accessibilityParts(
+                title: identityTitle, planDisplayName: plan, isMenuBarAccount: isMenuBarAccount,
+                isStale: kind.isStale, email: identityEmail, showsConnectedChip: false, bankedPhrase: nil,
+                lastReadLabel: kind.lastReadLabel, staleLabel: readLabel
+            ))
+            if showsMenuBarSourceGlyph {
+                MenuBarSourceGlyph()
+                    .accessibilityHidden(true)
+            }
+            if dimmed {
+                Text(Countdown.compactReadAge(capturedAt: age, now: now) ?? Countdown.notRefreshedLabel)
+                    .font(.system(size: tuning.resetSize))
+                    .fixedSize()
+                    .foregroundStyle(.secondary)
+                    .help(readLabel)
+                    .accessibilityHidden(true)
+            }
+            AccountActionPill(readLoading: readLoading)
+            Spacer(minLength: 0)
+            UsageBarView(window: window, percentageMode: percentageMode, now: now, meterStyle: meterStyle,
+                         dimmed: dimmed, arrivalKey: account.key, showsWindowState: kind.showsWindowState,
+                         dimsLabels: kind.dimsWholeRow, providerID: account.providerID,
+                         microLayout: .account(identityTitle))
+                .fixedSize()
         }
-        .onChange(of: setupState) {
-            SetupSessions.announceFailureIfNeeded(for: account)
-        }
+        .frame(minHeight: PopoverHeightEstimate.singleLine)
     }
 
     private func identityRow(_ kind: AccountRowKindPresentation) -> some View {
@@ -405,6 +547,7 @@ struct AccountSectionView: View {
             lastReadLabel: kind.lastReadLabel,
             // CA-P3: a stale engine row's chip reads "Last read 14 min ago".
             staleReadAge: kind.isStale ? IdentityRowReadAge(capturedAt: snapshot.capturedAt, now: now) : nil,
+            alignsToCardEdge: standardMicro,
             loadingAccessory: readLoading
         )
     }
@@ -473,6 +616,7 @@ struct AccountSectionView: View {
             dimmed: dimmed,
             meterStyle: meterStyle,
             arrivalKey: account.key,
+            standardMicro: standardMicro,
             resetNotReadLines: kind?.resetNotReadLines ?? [],
             compactResetNotReadLines: kind?.compactResetNotReadLines ?? [],
             showsWindowState: kind?.showsWindowState ?? true,
@@ -481,7 +625,7 @@ struct AccountSectionView: View {
             colab: entry.colabRecipe(dimmed: dimmed, now: now)
         )
         .padding(.leading, tuning.meterContentInset)
-        .padding(.trailing, tuning.meterContentInset)
+        .padding(.trailing, standardMicro ? 0 : tuning.meterContentInset)
     }
 
     /// Permanent failure on one account: one inked sentence on its own line (S2B — no glyph,
@@ -763,10 +907,10 @@ struct AccountSectionView: View {
 
     private var accountSkeleton: some View {
         VStack(alignment: .leading, spacing: 9) {
-            SkeletonMeter(labelWidth: 72, valueWidth: 38, format: meterStyle.format)
+            SkeletonMeter(labelWidth: 72, valueWidth: 38, format: meterStyle.format, standardMicro: standardMicro)
             FetchingUsageLine(readLoading: readLoading)
         }
         .padding(.leading, IdentityRowMetrics.meterContentInset)
-        .padding(.trailing, IdentityRowMetrics.contentTrailingInset)
+        .padding(.trailing, standardMicro ? 0 : IdentityRowMetrics.contentTrailingInset)
     }
 }

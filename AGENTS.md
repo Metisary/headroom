@@ -158,8 +158,12 @@ cards would pass the 640pt cap, then exactly two (750pt), read down then across,
 (`expandAccountsHorizontally` off) there is no second column: the list grows until it reaches the
 space on the popover's screen or 900pt, whichever is smaller, then scrolls
 (`PopoverCardMetrics.verticalCardsHeightCap`, planned on close like the columns). A provider whose accounts span both columns draws as two card
-fragments; only the first carries a capability-recovery header. Compact draws one line per
-account (`CompactAccountRow`, decided by Core `CompactAccountRowRecipe`) and keeps the Standard
+fragments. Only the first carries a capability-recovery header. Standard with Micro shows the
+provider name first, with the lone account or the group count beside it. A split group repeats
+the name alone. Core `StandardCardRecipe` uses the menu bar resolver for average and best and
+picks the accounts that can fit on one line. The popover reads a provider's display rows once
+for both fragments. Only this layout opts into `MicroRowLayout`'s new columns and moves “left”
+or “used” to the popover title. Compact draws one line per account (`CompactAccountRow`, decided by Core `CompactAccountRowRecipe`) and keeps the Standard
 section for any account whose state needs an action. The plan is made when the popover closes,
 from the heights it last drew, and on an account-set change; heights never replan while it is
 open. `MenuBarExtra` grows its window with the content but never shrinks it, so `PopoverView`

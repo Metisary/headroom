@@ -139,14 +139,12 @@ struct CodexConnectCard<Retained: View>: View {
     var body: some View {
         let reconnecting = action == .reconnect
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .codex, size: 20)
+            GuidedSetupTitle(providerID: .codex) {
                 // R2C6: one verb. "Connect Codex" / "Reconnect Codex" named the same act
                 // the Claude card next to it called signing in.
                 // CA-P8 (POP-08): primary ink, as Claude's title is. The brand stays in the
                 // mark and the CTA, so the card spends its accent once.
                 Text(ProviderSignInCopy.cardTitle(for: .codex, again: reconnecting))
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
                 if let retainedReadLabel {
                     SetupCardReadChip(label: retainedReadLabel)
@@ -299,11 +297,9 @@ struct CodexAccessRecoveryCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .codex, size: 20)
+            GuidedSetupTitle(providerID: .codex) {
                 // CA-P8 (POP-08): primary ink, like every setup card title.
                 Text(kind == .permission ? "Allow Headroom to Read Codex Sign-In" : "Sign In to Codex Again")
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
             }
             Text(kind == .permission
@@ -357,15 +353,13 @@ struct CodexWaitingCard<Retained: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                ProviderLogoView(providerID: .codex, size: 20)
+            GuidedSetupTitle(providerID: .codex) {
                 let loading = loadingMotion(reduceMotion: reduceMotion)
                 // R7: the same title-slot vessel as Claude; setup phases own its motion.
                 HalftoneVesselView(state: .init(id: "codex-setup", level: loading.level),
                                   motion: loading.motion, width: 10, height: 16, columns: 4, rows: 8)
                 // CA-P8 (POP-08): primary ink, matching Claude's waiting title.
                 Text(CodexWaitingCopy.title(mode: mode, phase: phase))
-                    .font(.system(size: 15, weight: .semibold))
                     .kerning(SetupCardMetrics.titleKerning)
                 if let retainedReadLabel {
                     SetupCardReadChip(label: retainedReadLabel)
