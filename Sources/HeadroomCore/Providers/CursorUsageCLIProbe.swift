@@ -32,6 +32,7 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
 
     init(
         cursorPathResolver: @escaping @Sendable () -> String?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
         workingDirectory: String = CursorUsageCLIProbe.defaultWorkspace.path,
         bootTimeout: TimeInterval = 20,
         panelTimeout: TimeInterval = 20

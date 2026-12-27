@@ -54,6 +54,7 @@ public struct CursorStatusEmailProbe: CursorAccountEmailReading {
 
     init(
         cursorPathResolver: @escaping @Sendable () -> String?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
         timeout: TimeInterval = 5
     ) {
         self.cursorPath = nil
