@@ -15,19 +15,20 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
     public let workingDirectory: String
     public let bootTimeout: TimeInterval
     public let panelTimeout: TimeInterval
-    private let cursorPathResolver: @Sendable () -> String?
+    private let resolveLaunch: @Sendable () -> CursorCLI.Launch?
 
     public init(
-        cursorPath: String? = CursorUsageCLIProbe.resolveCursorPath(),
+        cursorPath: String? = nil,
         workingDirectory: String = CursorUsageCLIProbe.defaultWorkspace.path,
         bootTimeout: TimeInterval = 20,
         panelTimeout: TimeInterval = 20
     ) {
-        self.cursorPath = cursorPath
+        let candidate = cursorPath ?? Self.discoverCursorPath()
+        self.cursorPath = candidate
         self.workingDirectory = workingDirectory
         self.bootTimeout = bootTimeout
         self.panelTimeout = panelTimeout
-        self.cursorPathResolver = { CursorUsageCLIProbe.resolveCursorPath() }
+        self.resolveLaunch = { CursorCLI.Launch(candidate ?? Self.discoverCursorPath()) }
     }
 
     init(
@@ -41,15 +42,11 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
         self.workingDirectory = workingDirectory
         self.bootTimeout = bootTimeout
         self.panelTimeout = panelTimeout
-        self.cursorPathResolver = cursorPathResolver
+        self.resolveLaunch = { CursorCLI.Launch(cursorPathResolver(), home: home) }
     }
 
     public func capturePanel() async -> CursorPanelResult {
-        let resolvedPath = cursorPath ?? cursorPathResolver()
-        guard let cursorPath = resolvedPath,
-              FileManager.default.isExecutableFile(atPath: cursorPath) else {
-            return .cliNotFound
-        }
+        guard let launch = resolveLaunch() else { return .cliNotFound }
         do {
             try FileManager.default.createDirectory(
                 atPath: workingDirectory,
@@ -66,7 +63,7 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
 
         return await withCheckedContinuation { continuation in
             Thread.detachNewThread {
-                switch Self.runAuthStatus(cursorPath: cursorPath) {
+                switch Self.runAuthStatus(cursorPath: launch.path) {
                 case .loggedOut:
                     continuation.resume(returning: .loginRequired)
                 case .unsupported:
@@ -75,7 +72,7 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
                     continuation.resume(returning: .transientCapture)
                 case .loggedIn:
                     continuation.resume(returning: Self.runBlocking(
-                        cursorPath: cursorPath,
+                        launch: launch,
                         workingDirectory: workingDirectory,
                         boot: bootTimeout,
                         panel: panelTimeout
@@ -92,10 +89,11 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
     }
 
     public static func resolveCursorPath() -> String? {
-        CLIExecutableResolver.resolve(
-            named: "cursor-agent",
-            fallbackPaths: fallbackPaths
-        )
+        CursorCLI.Launch(discoverCursorPath())?.path
+    }
+
+    private static func discoverCursorPath() -> String? {
+        CLIExecutableResolver.resolve(named: CursorCLI.executableName, fallbackPaths: fallbackPaths)
     }
 
     static var fallbackPaths: [String] {
@@ -193,7 +191,7 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
     }
 
     private static func runBlocking(
-        cursorPath: String,
+        launch: CursorCLI.Launch,
         workingDirectory: String,
         boot: TimeInterval,
         panel: TimeInterval
@@ -224,8 +222,11 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
         // interactive mode and persists trust for the path (verified 2026-09-18); older
         // builds ignore it, and for those the trust classifier below hands the decision
         // to the user instead of typing into the menu.
-        let arguments = [cursorPath, "--mode", "ask", "--trust", "--workspace", workingDirectory]
+        let arguments = [launch.path, "--mode", "ask", "--trust", "--workspace", workingDirectory]
         var env = environment(workingDirectory: workingDirectory)
+        if launch.hostHandoff { env["CURSOR_AGENT_HOST_HANDOFF"] = "1" }
+        // Cursor can block first paint on a plugin Git fetch. This workspace only reads /usage.
+        env["GIT_ALLOW_PROTOCOL"] = ""
         env["TERM"] = "xterm-256color"
         env["COLUMNS"] = "140"
         env["LINES"] = "45"
@@ -239,7 +240,7 @@ public struct CursorUsageCLIProbe: CursorUsageSource {
         }
 
         var pid: pid_t = 0
-        let spawnStatus = posix_spawn(&pid, cursorPath, &actions, &attributes, cArguments, cEnvironment)
+        let spawnStatus = posix_spawn(&pid, launch.path, &actions, &attributes, cArguments, cEnvironment)
         close(slave)
         guard spawnStatus == 0 else { close(master); return .transientCapture }
 

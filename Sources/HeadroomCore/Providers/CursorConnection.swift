@@ -7,11 +7,75 @@ public enum CursorCLI {
     public static let loginCommand = "cursor-agent login"
     // Match the subscription probe and use the executable Headroom actually found.
     public static func manualLoginCommand(executablePath: String) -> String {
-        "env -u CURSOR_API_KEY -u CURSOR_API_ENDPOINT \(shellQuoted(executablePath)) login"
+        "env -u CURSOR_API_KEY -u CURSOR_API_ENDPOINT \(interactiveExecutable(executablePath)) login"
     }
 
     public static func resolveExecutable() -> String? {
         CursorUsageCLIProbe.resolveCursorPath()
+    }
+
+    struct Launch: Sendable {
+        let path: String
+        let hostHandoff: Bool
+
+        init?(_ candidate: String?, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+            guard let candidate, FileManager.default.isExecutableFile(atPath: candidate) else { return nil }
+            let host = home.appendingPathComponent(".grok/bin/agent-host")
+            let resolved = URL(fileURLWithPath: candidate).resolvingSymlinksInPath()
+            hostHandoff = resolved.path == host.resolvingSymlinksInPath().path
+            if hostHandoff {
+                guard let previous = CursorCLI.previousAgent(home: home) else { return nil }
+                path = previous
+            } else {
+                path = candidate
+            }
+        }
+    }
+
+    private struct SwitchRecord: Decodable {
+        struct Host: Decodable { let binaryPath: String }
+        struct Previous: Decodable {
+            let cursorVersion: String
+            let cursorAgentTarget: String
+        }
+        let schema: Int
+        let state: String
+        let provider: String
+        let grokHost: Host
+        let previous: Previous
+    }
+
+    // The switch file can confirm an installed Cursor version, never supply a command.
+    private static func previousAgent(home: URL) -> String? {
+        let record = home.appendingPathComponent(".cursor/grok-switch.json")
+        guard (try? record.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              let data = try? Data(contentsOf: record),
+              let entry = try? JSONDecoder().decode(SwitchRecord.self, from: data),
+              entry.schema == 1, entry.state == "active", entry.provider == "cursor-cli",
+              entry.grokHost.binaryPath == home.appendingPathComponent(".grok/bin/agent-host").path,
+              entry.previous.cursorVersion.wholeMatch(of: /[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+/) != nil
+        else { return nil }
+
+        let relative = ".local/share/cursor-agent/versions/\(entry.previous.cursorVersion)/cursor-agent"
+        let agent = home.appendingPathComponent(relative)
+        guard entry.previous.cursorAgentTarget == agent.path,
+              agent.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().appendingPathComponent(relative).path,
+              (try? agent.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              FileManager.default.isExecutableFile(atPath: agent.path)
+        else { return nil }
+        return agent.path
+    }
+
+    // Only interactive launches forward to Grok. Keep status, version and the user's shell untouched.
+    static func interactiveExecutable(
+        _ path: String,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> String {
+        let quoted = shellQuoted(path)
+        guard path.hasPrefix(home.appendingPathComponent(".local/share/cursor-agent/versions").path + "/"),
+              let launch = Launch(home.appendingPathComponent(".local/bin/cursor-agent").path, home: home),
+              launch.hostHandoff, launch.path == path else { return quoted }
+        return "env CURSOR_AGENT_HOST_HANDOFF=1 \(quoted)"
     }
 
     public static func loginScript(
@@ -40,7 +104,7 @@ public enum CursorCLI {
         }
 
         let executable = shellQuoted(executablePath)
-        let invocation = "\(executable) login"
+        let invocation = "\(interactiveExecutable(executablePath)) login"
         let launch = completionMarker.map {
             SetupCompletionCommand.wrap(invocation, marker: $0, mode: .standard)
         } ?? "exec \(invocation)"
@@ -64,7 +128,7 @@ public enum CursorCLI {
     /// both.
     public static func workspaceTrustCommand(executablePath: String, workspaceDirectory: String) -> String {
         let workspace = shellQuoted(workspaceDirectory)
-        return "unset CURSOR_API_KEY CURSOR_API_ENDPOINT; cd \(workspace) && \(shellQuoted(executablePath)) --mode ask --workspace \(workspace)"
+        return "unset CURSOR_API_KEY CURSOR_API_ENDPOINT; cd \(workspace) && \(interactiveExecutable(executablePath)) --mode ask --workspace \(workspace)"
     }
 
     public static func workspaceTrustScript(

@@ -49,7 +49,7 @@ public struct CursorStatusEmailProbe: CursorAccountEmailReading {
     public init(cursorPath: String?, timeout: TimeInterval = 5) {
         self.cursorPath = cursorPath
         self.timeout = timeout
-        self.cursorPathResolver = { cursorPath }
+        self.cursorPathResolver = { CursorCLI.Launch(cursorPath)?.path }
     }
 
     init(
@@ -59,7 +59,7 @@ public struct CursorStatusEmailProbe: CursorAccountEmailReading {
     ) {
         self.cursorPath = nil
         self.timeout = timeout
-        self.cursorPathResolver = cursorPathResolver
+        self.cursorPathResolver = { CursorCLI.Launch(cursorPathResolver(), home: home)?.path }
     }
 
     public func readAccountEmail() async -> String? {
