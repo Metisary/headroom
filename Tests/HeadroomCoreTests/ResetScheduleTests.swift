@@ -102,6 +102,26 @@ struct ResetScheduleTests {
         )
     }
 
+    @Test func explicitYearUsesThePrintedTimeZoneAndNeverRollsForward() throws {
+        let now = date(2026, 12, 27, 0, 0)
+        let report = "Current week (all models): 91% used · day 3 of 7 · resets Jan 1, 2027 at 4pm (Australia/Melbourne)"
+        let weekly = try #require(ClaudeUsageParser.parse(report).first)
+        let schedule = ClaudeResetNormalizer.schedule(
+            label: weekly.resetLabel, timeZoneIdentifier: weekly.resetTimeZoneIdentifier,
+            kind: weekly.kind, now: now, defaultTimeZone: losAngeles)
+        #expect(schedule == .scheduled(date(2026, 12, 31, 21, 0)))
+
+        for (label, reason) in [
+            ("Resets Jan 1, 2026 at 4pm", ResetUnresolvedReason.elapsed),
+            ("Resets Jan 1, 2028 at 4pm", .implausible),
+            ("Resets Feb 29, 2027 at 4pm", .unparseable),
+        ] {
+            #expect(ClaudeResetNormalizer.schedule(
+                label: label, timeZoneIdentifier: "Australia/Melbourne", kind: .weekly, now: now
+            ) == .unresolved(reason))
+        }
+    }
+
     @Test func invalidCalendarDatesAndDSTGapsFailClosed() {
         let august = date(2026, 8, 7, 9, 0)
         #expect(
