@@ -49,16 +49,17 @@ public struct CursorStatusEmailProbe: CursorAccountEmailReading {
     public init(cursorPath: String?, timeout: TimeInterval = 5) {
         self.cursorPath = cursorPath
         self.timeout = timeout
-        self.cursorPathResolver = { cursorPath }
+        self.cursorPathResolver = { CursorCLI.Launch(cursorPath)?.path }
     }
 
     init(
         cursorPathResolver: @escaping @Sendable () -> String?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
         timeout: TimeInterval = 5
     ) {
         self.cursorPath = nil
         self.timeout = timeout
-        self.cursorPathResolver = cursorPathResolver
+        self.cursorPathResolver = { CursorCLI.Launch(cursorPathResolver(), home: home)?.path }
     }
 
     public func readAccountEmail() async -> String? {

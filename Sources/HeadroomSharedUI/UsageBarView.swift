@@ -338,9 +338,8 @@ public struct UsageBarView: View {
         // CA-P3: "Last read", the chip's phrase; it was "Last known", a third name for it.
         case .stale(let observedAt):
             Countdown.windowReadLabel(observedAt: observedAt, now: now)
-        // CA-P4: "No reading yet" or "No current reading", never the bare "Unavailable".
         case .unavailable:
-            Countdown.unavailableLabel(for: window)
+            unavailableSlotText
         }
     }
 
@@ -349,7 +348,7 @@ public struct UsageBarView: View {
     /// "· Last known …" pushed the gauge out; an unavailable row has no countdown, so the slot
     /// is free and the words go there. Stale rows keep M3A′.
     private var unavailableSlotText: String? {
-        Countdown.unavailableLabel(for: window)
+        Countdown.unavailableLabel(for: window, providerID: providerID)
     }
 
     private var resetLine: MeterResetLine? {

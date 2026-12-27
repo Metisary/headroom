@@ -21,14 +21,15 @@ public enum WidgetWindowText {
     /// Audit C2: `providerName` names the provider in the needs-attention phrase; without it
     /// the phrase names none.
     public static func accessibilityValue(
-        _ window: WidgetWindowSummary?, providerIsLive: Bool, providerName: String? = nil, now: Date
+        _ window: WidgetWindowSummary?, providerIsLive: Bool, providerName: String? = nil,
+        providerID: String? = nil, now: Date
     ) -> String {
         guard let window else { return "no reading yet" }
         var parts: [String] = []
         if let value = window.displayPercentRemaining {
             parts.append("\(Int(value.rounded())) percent left")
         }
-        if let readState = spokenReadState(window, now: now) { parts.append(readState) }
+        if let readState = spokenReadState(window, providerID: providerID, now: now) { parts.append(readState) }
         if !providerIsLive { parts.append(needsAttention(providerName)) }
         if window.severity == .critical, providerIsLive, window.freshness.isLive { parts.append("low") }
         if !window.freshness.isUnavailable {
@@ -60,7 +61,8 @@ public enum WidgetWindowText {
         let isLive = provider.summary.freshness == .live
         let name = provider.summary.displayName
         return spoken.map {
-            "\($0.widgetDisplayLabel): \(accessibilityValue($0, providerIsLive: isLive, providerName: name, now: now))"
+            let value = accessibilityValue($0, providerIsLive: isLive, providerName: name, providerID: provider.id, now: now)
+            return "\($0.widgetDisplayLabel): \(value)"
         }
         .joined(separator: "; ")
     }
@@ -70,13 +72,17 @@ public enum WidgetWindowText {
     /// "no reading yet" when nothing was ever observed and "no current reading" when a
     /// reading aged out (`Countdown.unavailableLabel`'s rule, on the observation the summary
     /// carries). Nil for a live window. Lock Screen speaks the same words.
-    public static func spokenReadState(_ window: WidgetWindowSummary, now: Date) -> String? {
+    public static func spokenReadState(
+        _ window: WidgetWindowSummary, providerID: String? = nil, now: Date
+    ) -> String? {
         if window.freshness.isStale {
             return lowercasedFirst(Countdown.windowReadLabel(
                 observedAt: window.freshness.observedAt ?? window.observedAt, now: now))
         }
         if window.freshness.isUnavailable {
-            return lowercasedFirst(window.observedAt == nil ? Countdown.noReadingYet : Countdown.noCurrentReading)
+            return Countdown.unavailableLabel(
+                for: UsageWindow(widgetSummary: window), providerID: providerID.map(ProviderID.init)
+            ).map(lowercasedFirst)
         }
         return nil
     }

@@ -134,7 +134,7 @@ public struct LockScreenWindowRecipe: Sendable, Equatable {
             if let percent = window?.displayPercentRemaining { parts.append("\(Int(percent.rounded())) percent left") }
             // Audit C2: the meters' state words, never "unavailable" or "last known".
             if state == .unavailable || state == .stale, let window,
-               let readState = WidgetWindowText.spokenReadState(window, now: now) {
+               let readState = WidgetWindowText.spokenReadState(window, providerID: provider?.id, now: now) {
                 parts.append(readState)
             }
             if state == .critical { parts.append("low") }

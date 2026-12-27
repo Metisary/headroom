@@ -35,11 +35,37 @@ struct MuseContinuityTests {
 
     private func roles(_ snapshot: UsageSnapshot) -> [WindowKind] { snapshot.windows.map(\.kind) }
 
-    @Test func noPriorShowsNoReadingYet() {
+    private func compact(_ snapshot: UsageSnapshot, at date: Date) -> CompactAccountRowRecipe {
+        CompactAccountRowRecipe(snapshot: snapshot, meterStyle: .default, percentageMode: .remaining,
+                                now: date, requiresStandardSection: false, showsCodexSparkCounters: true)
+    }
+
+    @Test func emptyReplyNamesMuseWithoutClaimingAUsageValue() {
         let merged = merge(empty(at: t0), nil, at: t0)
         #expect(merged == empty(at: t0))
         #expect(merged.freshness == .live)
         #expect(merged.windows.allSatisfy { $0.freshness == .unavailable(since: t0) })
+        let row = compact(merged, at: t0)
+        #expect(row.tooltip == "5-hour: No data from Muse\nWeekly: No data from Muse")
+        #expect(row.accessibilityValue == "5-hour: No data from Muse; Weekly: No data from Muse")
+        #expect(Countdown.unavailableHelp(for: merged.windows[0], providerID: .muse)
+            == "Muse sent no usage data for this limit.")
+    }
+
+    @Test func emptyReplyNamesMuseOnThePhoneAndLockScreen() throws {
+        let envelope = WidgetSnapshotProjector.project(
+            snapshots: [.muse: empty(at: t0)], providerOrder: [.muse], displayNames: [:],
+            renewalDate: { _ in nil }, widgetsEnabled: true, generatedAt: t0, context: .phoneSync(attention: [:]))
+        let provider = try #require(envelope.providers.first)
+        let session = try #require(provider.windows.first)
+        let lock = LockScreenWindowRecipe(provider: provider, window: session, family: .circle,
+                                          isDemo: false, demoCaption: false, now: t0)
+        #expect(lock.accessibilityText == "5-hour, no data from Muse")
+        let widget = WidgetStyleProviderRecipe(summary: provider)
+        #expect(WidgetWindowText.providerAccessibility(widget, windows: [session], now: t0)
+            == "5-hour: no data from Muse")
+        #expect(Countdown.unavailableHelp(for: UsageWindow(widgetSummary: session), providerID: .muse)
+            == "Muse sent no usage data for this limit.")
     }
 
     @Test func repeatedEmptyRepliesAreIdentical() {
@@ -64,7 +90,7 @@ struct MuseContinuityTests {
         #expect(merge(empty(at: again), merged, at: again) == merged)
     }
 
-    @Test func afterTheSessionResetOnlyTheSessionRoleShowsNoReadingYet() {
+    @Test func emptySessionKeepsTheStaleWeeklyReadingUntilRecovery() {
         let prior = populated(at: t0)
         let after = sessionReset.addingTimeInterval(60)
         let merged = merge(empty(at: after), prior, at: after)
@@ -72,10 +98,24 @@ struct MuseContinuityTests {
         #expect(merged.windows[0].freshness == .unavailable(since: after))
         #expect(merged.windows[1].freshness == .stale(observedAt: t0))
         #expect(merged.freshness == .stale(UsageContinuityPolicy.museNoUsageReason))
+        let row = compact(merged, at: after)
+        #expect(row.shownWindows.map(\.displayedPercentage) == [nil, 40])
+        #expect(row.tooltip.hasPrefix("5-hour: No data from Muse\nWeekly: 40% left · Last read"))
+        #expect(row.accessibilityValue.hasPrefix("5-hour: No data from Muse; Weekly: 40 percent left, Last read"))
         let later = after.addingTimeInterval(600)
         let again = merge(empty(at: later), merged, at: later)
         #expect(again == merged)
         #expect(Set(roles(again)).count == again.windows.count)
+
+        let fresh = UsageSnapshot(providerID: .muse, windows: [
+            UsageWindow(kind: .fiveHour, utilization: 7, resetsAt: later.addingTimeInterval(3_600)),
+            UsageWindow(kind: .weekly, utilization: 64, resetsAt: weeklyReset),
+        ], planLabel: nil, capturedAt: later, freshness: .live)
+        let recovered = merge(fresh, again, at: later)
+        #expect(recovered == fresh)
+        let current = compact(recovered, at: later)
+        #expect(current.shownWindows.map(\.displayedPercentage) == [93, 36])
+        #expect(!current.accessibilityValue.contains("No data from Muse"))
     }
 
     @Test func afterBothResetsTheEmptyReplyWins() {

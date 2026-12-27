@@ -459,6 +459,123 @@ private struct StubCursorSource: CursorUsageSource {
         #expect(argv.contains("--trust"))
     }
 
+    @Test func switchedCursorUsesTheSameOfficialClientForIdentityAndBothPools() async throws {
+        let install = try CursorInstall()
+        defer { try? FileManager.default.removeItem(at: install.home) }
+        try install.writeSwitch()
+        let probe = CursorUsageCLIProbe(
+            cursorPathResolver: { install.link.path }, home: install.home,
+            workingDirectory: install.home.appendingPathComponent("workspace").path
+        )
+        let identity = CursorStatusEmailProbe(cursorPathResolver: { install.link.path }, home: install.home)
+        #expect(CursorCLI.interactiveExecutable(install.agent.path, home: install.home)
+            == "env CURSOR_AGENT_HOST_HANDOFF=1 '\(install.agent.path)'")
+        let snapshot = await CursorProvider(
+            source: probe, emailSource: identity, now: { augustFirst2026 }
+        ).fetchSnapshot()
+        #expect(snapshot.freshness == .live)
+        #expect(snapshot.accountEmail == "cursor@example.com")
+        #expect(snapshot.windows.map(\.kind) == namedPoolKinds)
+        #expect(snapshot.windows.map(\.utilization) == [1, 3])
+    }
+
+    @Test func grokHostWithoutASafeActiveSwitchNeverRunsAsCursor() async throws {
+        let install = try CursorInstall()
+        defer { try? FileManager.default.removeItem(at: install.home) }
+        let probe = CursorUsageCLIProbe(cursorPathResolver: { install.link.path }, home: install.home)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try Data("{".utf8).write(to: install.record)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try install.writeSwitch(state: "inactive")
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try install.writeSwitch(host: install.link.path)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try install.writeSwitch(target: install.host.path)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        let traversal = "../versions/\(CursorInstall.version)"
+        try install.writeSwitch(target: install.agent.path.replacingOccurrences(
+            of: CursorInstall.version, with: traversal
+        ), version: traversal)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try install.writeSwitch()
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: install.agent.path)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try FileManager.default.removeItem(at: install.agent)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        try FileManager.default.createSymbolicLink(at: install.agent, withDestinationURL: install.host)
+        #expect(await probe.capturePanel() == .cliNotFound)
+        let directory = install.agent.deletingLastPathComponent()
+        try FileManager.default.removeItem(at: directory)
+        try FileManager.default.createSymbolicLink(at: directory, withDestinationURL: install.home)
+        try FileManager.default.copyItem(at: install.host, to: install.home.appendingPathComponent("cursor-agent"))
+        #expect(await probe.capturePanel() == .cliNotFound)
+    }
+
+    @Test func activeSwitchCannotReplaceAnUnrelatedCursorClient() async throws {
+        let install = try CursorInstall()
+        defer { try? FileManager.default.removeItem(at: install.home) }
+        try install.writeSwitch()
+        let ordinary = install.home.appendingPathComponent("cursor-agent")
+        try """
+        #!/bin/sh
+        [ -z "$CURSOR_AGENT_HOST_HANDOFF" ] || exit 1
+        echo '{"isAuthenticated":false}'
+        """.write(to: ordinary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ordinary.path)
+        let probe = CursorUsageCLIProbe(cursorPathResolver: { ordinary.path }, home: install.home)
+        #expect(await probe.capturePanel() == .loginRequired)
+    }
+
+    private struct CursorInstall {
+        static let version = "2026.12.15-99da7c2"
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString)
+        var record: URL { home.appendingPathComponent(".cursor/grok-switch.json") }
+        var link: URL { home.appendingPathComponent(".local/bin/cursor-agent") }
+        var host: URL { home.appendingPathComponent(".grok/bin/agent-host") }
+        var agent: URL { home.appendingPathComponent(".local/share/cursor-agent/versions/\(Self.version)/cursor-agent") }
+
+        init() throws {
+            let files = FileManager.default
+            for url in [link, host, agent, record] {
+                try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            try files.createSymbolicLink(at: link, withDestinationURL: host)
+            try """
+            #!/bin/sh
+            echo '{"isAuthenticated":false}'
+            """.write(to: host, atomically: true, encoding: .utf8)
+            let ready = try #require(Bundle.module.url(forResource: "cursor-agent-ready", withExtension: "zsh"))
+            try """
+            #!/bin/zsh -f
+            if [[ "$1" == status ]]; then
+              [[ -z "$CURSOR_AGENT_HOST_HANDOFF" && "${GIT_ALLOW_PROTOCOL-unset}" != "" ]] || exit 1
+              print -n '{"isAuthenticated":true,"userInfo":{"email":"cursor@example.com"}}'
+              exit 0
+            fi
+            [[ "$CURSOR_AGENT_HOST_HANDOFF" == 1 && "${GIT_ALLOW_PROTOCOL-unset}" == "" ]] || exit 1
+            exec /bin/zsh -f "\(ready.path)" "$@"
+            """.write(to: agent, atomically: true, encoding: .utf8)
+            for url in [host, agent] {
+                try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+            }
+        }
+
+        func writeSwitch(
+            state: String = "active",
+            host: String? = nil,
+            target: String? = nil,
+            version: String = Self.version
+        ) throws {
+            let record: [String: Any] = [
+                "schema": 1, "state": state, "provider": "cursor-cli",
+                "grokHost": ["binaryPath": host ?? self.host.path],
+                "previous": ["cursorVersion": version, "cursorAgentTarget": target ?? agent.path],
+            ]
+            try JSONSerialization.data(withJSONObject: record).write(to: self.record)
+        }
+    }
+
     private func snapshot(for text: String) async -> UsageSnapshot {
         await CursorProvider(
             source: StubCursorSource(result: .panel(text)),
