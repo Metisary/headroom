@@ -107,6 +107,68 @@ struct ClaudeUsageCLIProbeTests {
 
     // MARK: fake CLI integration
 
+    @Test func costReportRetriesWithLocalSettingsInTheSameAccount() async throws {
+        let fixture = try FakeClaude(script: """
+        #!/bin/zsh -f
+        print -r -- "$*" >> "$HEADROOM_FIXTURE_TRACE"
+        if [[ "$1" == "--version" ]]; then
+          print '2.1.358 (Claude Code)'
+        elif [[ "$*" == "-p /usage --no-session-persistence" ]]; then
+          print 'Estimated cost:        $0.0000'
+          print 'Total duration (API):  0s'
+          print 'Total duration (wall): 0s'
+          print 'Usage:                 0 input, 0 output, 0 cache read, 0 cache write'
+        elif [[ "$*" == "-p /usage --no-session-persistence --setting-sources local" &&
+                "$CLAUDE_CONFIG_DIR" == "${HEADROOM_FIXTURE_TRACE:h}/extra" ]]; then
+          print 'Current session: 12% used'
+          print 'Current week (all models): 34% used'
+        else
+          print 'Not logged in · Run /login'
+        fi
+        """)
+        defer { fixture.remove() }
+
+        let (result, trace) = await fixture.probe(
+            extraEnvironment: ["CLAUDE_CONFIG_DIR": fixture.directory.appendingPathComponent("extra").path]
+        ).captureWithTrace()
+
+        #expect(try fixture.traceLines() == [
+            "--version", "-p /usage --no-session-persistence",
+            "-p /usage --no-session-persistence --setting-sources local",
+        ])
+        #expect(trace.print?.rawValue == "costReport")
+        #expect(trace.printRetry == .report)
+        #expect(trace.ptyBoot == nil)
+        guard case .panel(let text, _) = result else {
+            Issue.record("expected subscription windows, got \(result)"); return
+        }
+        #expect(ClaudeUsageParser.parse(text).map(\.percentUsed) == [12, 34])
+    }
+
+    @Test(arguments: ["2.1.217", "2.1.358"])
+    func persistentCostReportFallsBackToTheProtectedPTY(version: String) async throws {
+        let fixture = try FakeClaude(script: """
+        #!/bin/zsh -f
+        print -r -- "$*" >> "$HEADROOM_FIXTURE_TRACE"
+        if [[ "$1" == "--version" ]]; then
+          print '\(version) (Claude Code)'
+        elif [[ "$1" == "-p" ]]; then
+          print 'Total cost:            $0.0000'
+          print 'Total duration (API):  0s'
+          print 'Total duration (wall): 0s'
+        else
+          print 'Not logged in · Run /login'
+        fi
+        """)
+        defer { fixture.remove() }
+        let (result, trace) = await fixture.probe().captureWithTrace()
+        #expect(result == .loginRequired)
+        #expect(trace.ptyRemoteControlOptOut == true)
+        let lines = try fixture.traceLines()
+        #expect(lines.filter { $0.hasPrefix("-p") }.count == (version == "2.1.358" ? 2 : 1))
+        #expect(lines.last == "--settings \(ClaudeUsageCLIProbe.remoteControlOptOutSettings)")
+    }
+
     @Test func chromeOnboardingAfterAnUnparseablePrintReportIsAStartupQuestion() async throws {
         let fixture = try FakeClaude(script: """
         #!/bin/zsh -f
@@ -185,11 +247,11 @@ struct ClaudeUsageCLIProbeTests {
         #!/bin/zsh -f
         print -r -- "argv:$*" >> "$HEADROOM_FIXTURE_TRACE"
         if [[ "$1" == "--version" ]]; then
-          print '2.1.302 (Claude Code)'
+          print '2.1.358 (Claude Code)'
           exit 0
         fi
         if [[ "$1" == "-p" ]]; then
-          print 'A report shape this parser has never seen'
+          print 'Estimated cost: $0.0000'
           exit 0
         fi
         print 'Welcome to the brand new announcement screen'

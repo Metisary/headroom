@@ -44,6 +44,16 @@ struct MuseProviderTests {
         let snapshot = await provider(.allowance(allowance(sessionReset: -60))).fetchSnapshot()
         #expect(snapshot.windows[0].freshness == .unavailable(since: now.addingTimeInterval(-60)))
         #expect(snapshot.windows[1].freshness == .live)
+        let row = CompactAccountRowRecipe(snapshot: snapshot, meterStyle: .default, percentageMode: .used,
+                                          now: now, requiresStandardSection: false, showsCodexSparkCounters: true)
+        #expect(row.tooltip.hasPrefix("5-hour: No current reading\nWeekly: 100% used"))
+        #expect(!row.accessibilityValue.contains("No data from Muse"))
+    }
+
+    @Test func repeatedExpiredAllowancesStillReportAnElapsedReset() async {
+        let expired = await provider(.allowance(allowance(sessionReset: -60, weeklyReset: -60))).fetchSnapshot()
+        let repeated = UsageContinuityPolicy.mergedSnapshot(expired, with: expired, at: now)
+        #expect(repeated.windows.map(\.resetSchedule) == [.unresolved(.elapsed), .unresolved(.elapsed)])
     }
 
     @Test func emptyReplyIsLiveWithBothRowsUnavailable() async {
