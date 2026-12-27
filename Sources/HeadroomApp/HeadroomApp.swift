@@ -410,10 +410,12 @@ enum Entry {
                 print("  session window: \(allowance.sessionDurationMinutes) min")
                 print("  server observation: \(allowance.observedAt.map { ISO8601DateFormatter().string(from: $0) } ?? "missing")")
                 for window in snapshot.windows {
-                    print("  • \(window.kind.shortLabel)  \(Int(window.percentUsed.rounded()))% used  \(ResetDiagnostic.line(for: window.resetSchedule, observedAt: snapshot.capturedAt, now: Date()))")
+                    let reading = Countdown.unavailableLabel(for: window, providerID: .muse)
+                        ?? "\(Int(window.percentUsed.rounded()))% used"
+                    print("  • \(window.kind.shortLabel)  \(reading)  \(ResetDiagnostic.line(for: window.resetSchedule, observedAt: snapshot.capturedAt, now: Date()))")
                 }
             case .noUsageReported:
-                print("RESULT: noUsageReported (signed in; the server sent no usage data, shown as No reading yet)")
+                print("RESULT: noUsageReported (signed in)  \(Countdown.noDataFromMuse)")
             case .failed(let failure):
                 let detail: String
                 switch failure {

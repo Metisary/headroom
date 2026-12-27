@@ -222,7 +222,7 @@ public struct CompactAccountRowRecipe: Sendable, Equatable {
                 return (tooltip: "\(name): \(line)", spoken: "\(name): \(line)")
             }
             return Self.windowDescription(
-                window, percentageMode: percentageMode, dimmed: dimmed,
+                window, providerID: snapshot.providerID, percentageMode: percentageMode, dimmed: dimmed,
                 showsWindowState: !isRemembered, now: now
             )
         }
@@ -436,6 +436,7 @@ public struct CompactAccountRowRecipe: Sendable, Equatable {
     /// the row's own last-read line already says it once.
     private static func windowDescription(
         _ window: UsageWindow,
+        providerID: ProviderID,
         percentageMode: UsagePercentageMode,
         dimmed: Bool,
         showsWindowState: Bool,
@@ -450,7 +451,7 @@ public struct CompactAccountRowRecipe: Sendable, Equatable {
             showsWindowState ? lastKnownState(window, now: now) : nil
         case .unavailable:
             // CA-P4: the words a Micro row now prints in its countdown slot.
-            Countdown.unavailableLabel(for: window)
+            Countdown.unavailableLabel(for: window, providerID: providerID)
         }
         let reset = window.freshness.isUnavailable ? nil : window.resetSchedule.meterResetLine(now: now)?.tooltip
 

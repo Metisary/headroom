@@ -187,13 +187,22 @@ public enum Countdown {
     public static let noReadingYet = "No reading yet"
     /// CA-P4: a retained window past its validity window; it held a number once.
     public static let noCurrentReading = "No current reading"
+    public static let noDataFromMuse = "No data from Muse"
 
     /// CA-P4: "No reading yet" when nothing was ever observed for the window (Copilot after
     /// sign-in), "No current reading" when a reading aged out. Nil while the window is not
     /// unavailable. Never "No use yet this month": that is wrong for a zero or unlimited
     /// entitlement, which also reads as no number.
     public static func unavailableLabel(for window: UsageWindow) -> String? {
+        unavailableLabel(for: window, providerID: nil)
+    }
+
+    public static func unavailableLabel(for window: UsageWindow, providerID: ProviderID?) -> String? {
         guard window.freshness.isUnavailable else { return nil }
+        // The phone and widgets can carry a capture time even for an empty Muse reply.
+        if providerID == .muse {
+            return window.resetSchedule == .unresolved(.absent) ? noDataFromMuse : noCurrentReading
+        }
         return window.observedAt == nil ? noReadingYet : noCurrentReading
     }
 
@@ -201,6 +210,10 @@ public enum Countdown {
     /// names none rather than guessing.
     public static func unavailableHelp(for window: UsageWindow, providerID: ProviderID?) -> String? {
         guard window.freshness.isUnavailable else { return nil }
+        if providerID == .muse {
+            return window.resetSchedule == .unresolved(.absent)
+                ? "Muse sent no usage data for this limit." : "This Muse reading has expired."
+        }
         let name = providerID?.displayName
         if window.observedAt == nil {
             return name.map { "\($0) hasn’t reported a number for this limit yet." }

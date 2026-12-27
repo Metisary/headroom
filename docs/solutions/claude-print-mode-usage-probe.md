@@ -60,8 +60,10 @@ The probe now tries this first and keeps the PTY panel as fallback. Details that
   poll — so unknown/old versions stay on the PTY path. Don't lower the floor without
   verifying against that exact binary.
 - **Output-validated.** The print result is accepted only if `ClaudeUsageParser` finds at
-  least one window. A logged-out or API-key login prints a `Total cost: $0.0000` report
-  instead — parse-empty, so it falls through to the existing typed degrade paths.
+  least one window. A user or project setting such as `apiKeyHelper` can make the CLI print
+  an estimated or total cost with API duration instead. On 2.1.358 or newer, Headroom retries
+  that report once with `--setting-sources local` in the same account and workspace. This
+  uses the same retry slot as a timeout. A second cost report goes to the PTY.
 - **Plan pill.** Routine captures no longer launch `auth status` to obtain a tier.
   Panel text supplies it when present; a print report without a tier omits the pill.
   Missing metadata must not cause another credential-mutating process to start.
@@ -115,7 +117,7 @@ Two layers, both session- or workspace-scoped, never touching the user's setting
 The PTY also sets `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1` (documented in the Claude Code
 environment-variable reference), the interactive counterpart of `--no-session-persistence`.
 
-**The print path's arguments are unchanged.** It is every user's hot path. Real 2.1.303
+**The first print attempt's arguments are unchanged.** It is every user's hot path. Real 2.1.303
 accepted `--settings` under `-p` and still printed a parseable report, but no evidence says
 `-p` registers sessions, and an older or future CLI that rejected the flag would stop all
 Claude polling. **Its inputs did change, though:** `claude -p` runs in the same workspace,
@@ -133,7 +135,7 @@ returning `.unknown` (the `auth status` preflight that also produced it was remo
 `--probe-claude` prints it through `ClaudeCapabilityDiagnostic`:
 
 - `print-stage=` `report | timedOutAfterReport | signedOut | versionUnavailable |
-  versionUnreadable | versionBelowFloor | timedOut | launchFailed | unparseable`, plus
+  versionUnreadable | versionBelowFloor | timedOut | costReport | launchFailed | unparseable`, plus
   `print-retry-stage=`;
 - `pty-remote-control-opt-out=applied|omitted`, `pty-boot=`, and after a ready prompt
   `pty-panel=parsed|unparseable|empty|signedOut`;

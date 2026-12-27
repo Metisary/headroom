@@ -45,13 +45,13 @@ public struct MuseProvider: UsageProvider {
 
     private static func window(_ kind: WindowKind, _ muse: MuseAllowanceWindow, at now: Date) -> UsageWindow {
         guard muse.resetsAt > now else {
-            return unavailable(kind, since: muse.resetsAt)
+            return unavailable(kind, since: muse.resetsAt, resetSchedule: .unresolved(.elapsed))
         }
         return UsageWindow(kind: kind, utilization: muse.usedPercent, resetSchedule: .scheduled(muse.resetsAt))
     }
 
     /// `server_sent_no_usage`: live so setup completes and the card settles, with both rows
-    /// unavailable ("No reading yet"), never 0% used. The store's continuity keeps an earlier
+    /// unavailable ("No data from Muse"), never 0% used. The store's continuity keeps an earlier
     /// real reading instead while it is still valid (`UsageContinuityPolicy`).
     static func noReading(at now: Date) -> UsageSnapshot {
         UsageSnapshot(
@@ -63,7 +63,9 @@ public struct MuseProvider: UsageProvider {
         )
     }
 
-    static func unavailable(_ kind: WindowKind, since: Date) -> UsageWindow {
-        UsageWindow(kind: kind, utilization: 0, resetSchedule: .unresolved(.absent), freshness: .unavailable(since: since))
+    static func unavailable(
+        _ kind: WindowKind, since: Date, resetSchedule: ResetSchedule = .unresolved(.absent)
+    ) -> UsageWindow {
+        UsageWindow(kind: kind, utilization: 0, resetSchedule: resetSchedule, freshness: .unavailable(since: since))
     }
 }

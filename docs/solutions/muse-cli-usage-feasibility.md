@@ -66,7 +66,7 @@ Classified from the exit status, stdout and one pinned stderr line (`MuseUsageCl
 
 | Reply | Exit | Headroom |
 |---|---|---|
-| `{"allowance":null,"reason":"server_sent_no_usage","hint":…,"schemaVersion":1}` (live) | 0 | A `.live` snapshot with both rows unavailable, "No reading yet" |
+| `{"allowance":null,"reason":"server_sent_no_usage","hint":…,"schemaVersion":1}` (live) | 0 | A `.live` snapshot with both rows unavailable, "No data from Muse" |
 | stderr `muse usage: not logged in: run \`muse login\` first`, empty stdout (live) | 1 | Signed out (`museSignedOut`), shared Sign In |
 | `reason: no_allowance` (source) | 0/1 | Transient, "will retry"; not read as "no subscription" until seen live |
 | `reason: api_key` (source) | 0/1 | Transient; cannot happen on Headroom's own spawn, which clears `META_API_KEY` |
@@ -103,6 +103,7 @@ Mapping (`MuseProvider`):
   live reset was 2 h 36 min away.
 - `weekly` is the weekly window. `resetsAtMs` is a genuine scheduled reset.
 - `usedPercent` above 100 is kept as over quota. A window whose reset has passed is unavailable.
+  Its reset reason is `.elapsed`, so the meter and `--probe-muse` show "No current reading".
 - Live windows carry no per-window `observedAt` (the Copilot precedent): the footer would
   otherwise age from the reply's own time. `asOfMs` (or `observedAtMs`) is decoded for
   `--probe-muse` only.
@@ -114,7 +115,7 @@ Mapping (`MuseProvider`):
 On 2026-12-12 the contributor's subscription was exhausted until 2026-12-14 00:00 UTC, yet
 `muse usage --json` still returned `server_sent_no_usage` (live). So an empty reply can coexist
 with 100% used, and Headroom must never show it as 0% used. It shows the unavailable rows
-("No reading yet"), never a number.
+("No data from Muse"), never a number.
 
 ### Continuity for empty replies
 
@@ -126,8 +127,8 @@ with 100% used, and Headroom must never show it as 0% used. It shows the unavail
   is kept, the fresh snapshot wins. Otherwise the retained snapshot (`.stale`, the prior
   `capturedAt`, so "Last read" never advances) is returned, plus the fresh unavailable row for
   every role (session or weekly) the retained windows lack. After the session reset the session
-  shows "No reading yet" beside the still-stale weekly; when both have reset the fresh snapshot
-  wins.
+  shows "No data from Muse" beside the stale weekly reading. When both have reset the fresh
+  snapshot wins.
 - **No carry from a permanent state.** When the fresh reason `isPermanent` (signed out, update
   required, CLI missing, any future permanent state), the merge keeps no windows, so a later
   timeout or empty reply cannot bring old numbers back.

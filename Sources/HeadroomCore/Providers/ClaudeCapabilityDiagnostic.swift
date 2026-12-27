@@ -22,8 +22,7 @@ public enum ClaudeCapabilityDiagnosticOutcome: String, Sendable, Equatable, Case
     case unknownSurface
 }
 
-/// How the print-mode (`claude -p "/usage"`) attempt ended. Every value except
-/// `report`, `timedOutAfterReport` and `signedOut` sends the probe on to the PTY fallback.
+/// How each print-mode attempt ended, without recording the CLI's output.
 public enum ClaudePrintStage: String, Sendable, Equatable, CaseIterable {
     case report
     /// The report was complete in stdout, but the process then hung until its deadline.
@@ -37,6 +36,7 @@ public enum ClaudePrintStage: String, Sendable, Equatable, CaseIterable {
     /// Readable version below the 2.1.217 print floor.
     case versionBelowFloor
     case timedOut
+    case costReport
     case launchFailed
     /// Print ran but its output parsed into no usage window.
     case unparseable
@@ -114,7 +114,7 @@ public struct ClaudeBootFingerprint: Sendable, Equatable {
 /// CLI output.
 public struct ClaudeCaptureTrace: Sendable, Equatable {
     public var print: ClaudePrintStage?
-    /// Set only when the first print run timed out and was retried.
+    /// Set only after a timeout or a cost report prompted a second print run.
     public var printRetry: ClaudePrintStage?
     /// Whether the PTY launch carried the Remote Control opt-out. Nil when the PTY
     /// fallback did not run.

@@ -353,10 +353,8 @@ public struct ClaudeUsageCLIProbe: ClaudeUsageSource {
     /// usage window, so a cost report, an error, or model chatter can never be
     /// mistaken for the panel.
     ///
-    /// A run that hits its deadline gets one retry with a longer one before the PTY. The
-    /// usual cause is a cold start (just updated, slow network), which the interactive
-    /// fallback would meet too, only slower and as an interactive session. Unparseable
-    /// output is not retried: the same CLI would print the same thing.
+    /// One retry before the PTY: allow more time for a cold start, or isolate a cost
+    /// report from user and project settings that can override the subscription login.
     private static func runPrintUsage(
         claudePath: String,
         workingDirectory: String,
@@ -375,7 +373,7 @@ public struct ClaudeUsageCLIProbe: ClaudeUsageSource {
         case .failed, .timedOut: return PrintAttempt(result: .unavailable, stage: .versionUnavailable)
         case .data(let data): versionText = String(decoding: data, as: UTF8.self)
         }
-        guard parsedVersion(versionText) != nil else {
+        guard let version = parsedVersion(versionText) else {
             return PrintAttempt(result: .unavailable, stage: .versionUnreadable, versionOutput: versionText)
         }
         guard printUsageSupported(versionOutput: versionText) else {
@@ -388,11 +386,19 @@ public struct ClaudeUsageCLIProbe: ClaudeUsageSource {
             deadline: deadline
         )
         var attempt = PrintAttempt(result: first.result, stage: first.stage, versionOutput: versionText)
-        guard first.stage == .timedOut else { return attempt }
+        var retryArguments = printUsageArguments
+        switch first.stage {
+        case .timedOut: break
+        case .costReport where version >= (2, 1, 358):
+            // First verified with local settings on 2.1.358. Keep the account's config home.
+            retryArguments += ["--setting-sources", "local"]
+        default: return attempt
+        }
         let retry = runPrintReport(
             claudePath: claudePath,
             workingDirectory: workingDirectory,
             environmentOverrides: environmentOverrides,
+            arguments: retryArguments,
             deadline: retryDeadline
         )
         attempt.result = retry.result
@@ -404,12 +410,12 @@ public struct ClaudeUsageCLIProbe: ClaudeUsageSource {
         claudePath: String,
         workingDirectory: String,
         environmentOverrides: [String: String],
+        arguments: [String] = printUsageArguments,
         deadline: TimeInterval
     ) -> (result: PrintUsageResult, stage: ClaudePrintStage) {
-        let data: Data
         switch runForOutput(
             claudePath: claudePath,
-            arguments: printUsageArguments,
+            arguments: arguments,
             environmentOverrides: environmentOverrides,
             workingDirectory: workingDirectory,
             deadline: deadline
@@ -420,24 +426,24 @@ public struct ClaudeUsageCLIProbe: ClaudeUsageSource {
             // A CLI that printed the whole report and then hung on shutdown (hooks, MCP,
             // the upstream exit limitation) needs no retry and no PTY: every extra
             // launch is one more process that can be killed mid-renewal.
-            switch classifyPrintOutput(partial) {
-            case .report(let text): return (.report(text), .timedOutAfterReport)
-            case .loginRequired: return (.loginRequired, .signedOut)
-            default: return (.unavailable, .timedOut)
-            }
-        case .data(let value): data = value
-        }
-        switch classifyPrintOutput(data) {
-        case .report(let text): return (.report(text), .report)
-        case .loginRequired: return (.loginRequired, .signedOut)
-        default: return (.unavailable, .unparseable)
+            return classifyPrintOutput(partial, timedOut: true)
+        case .data(let data): return classifyPrintOutput(data, timedOut: false)
         }
     }
 
-    private static func classifyPrintOutput(_ data: Data) -> PrintUsageResult {
+    private static func classifyPrintOutput(
+        _ data: Data, timedOut: Bool
+    ) -> (result: PrintUsageResult, stage: ClaudePrintStage) {
         let text = ANSI.strip(String(decoding: data, as: UTF8.self))
-        if isSignedOutOutput(text) { return .loginRequired }
-        return ClaudeUsageParser.parse(text).isEmpty ? .unavailable : .report(text)
+        if isSignedOutOutput(text) { return (.loginRequired, .signedOut) }
+        if !ClaudeUsageParser.parse(text).isEmpty {
+            return (.report(text), timedOut ? .timedOutAfterReport : .report)
+        }
+        if timedOut { return (.unavailable, .timedOut) }
+        if text.contains(/(?:^|\n)\s*(?:Estimated|Total) cost:\s*\$\d+(?:\.\d+)?\s+Total duration \(API\):/) {
+            return (.unavailable, .costReport)
+        }
+        return (.unavailable, .unparseable)
     }
 
     /// Spawn `claude` with pipes (no pty), enforce a hard deadline, and return stdout.

@@ -469,7 +469,7 @@ enum UsageContinuityPolicy {
     /// Muse's empty reply (`server_sent_no_usage`) is a live snapshot whose rows are all
     /// unavailable, and it also arrives while the subscription is exhausted. So an earlier real
     /// reading that is still valid is kept, dimmed and with its own anchors, rather than
-    /// replaced by "No reading yet". Nil hands the merge to the shared rules.
+    /// replaced by "No data from Muse". Nil hands the merge to the shared rules.
     ///
     /// Muse readings carry no account identity, so a permanent state (signed out, CLI missing,
     /// update required) keeps nothing: a later timeout or empty reply then has nothing to carry
@@ -516,7 +516,7 @@ enum UsageContinuityPolicy {
             guard let previous = prior?.windows.first(where: {
                 museRole($0) == museRole(window) && $0.observedAt == nil
             }), case .unavailable(let since) = previous.freshness else { return window }
-            return MuseProvider.unavailable(previous.kind, since: since)
+            return MuseProvider.unavailable(previous.kind, since: since, resetSchedule: window.resetSchedule)
         }
         return fresh.replacingWindows(windows)
     }
